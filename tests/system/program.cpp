@@ -2341,10 +2341,18 @@ static void processors() {
     if (si.dwNumberOfProcessors < 8 * sizeof(DWORD_PTR)) FAILS(SetThreadAffinityMask(GetCurrentThread(), (DWORD_PTR)1 << si.dwNumberOfProcessors), 87);
     FAILS(SetThreadAffinityMask(GetCurrentThread(), 0), 87);
     IS(SetThreadAffinityMask(GetCurrentThread(), all), before);
+    // Sound engines give all bits for "any processor", 32 or as many as fit, and end their thread if it fails. Only those there count.
+    for (DWORD_PTR any : { (DWORD_PTR)0xFFFFFFFF, ~(DWORD_PTR)0 }) {
+        IS(SetThreadAffinityMask(GetCurrentThread(), 1), all);
+        IS(SetThreadAffinityMask(GetCurrentThread(), any), 1);
+        CHECK(GetThreadGroupAffinity(GetCurrentThread(), g) && g[0].Mask == (all & any));
+        IS(SetThreadAffinityMask(GetCurrentThread(), all), all & any);
+    }
     if (si.dwNumberOfProcessors > 1) {
         CHECK(SetProcessAffinityMask(GetCurrentProcess(), 1) && GetProcessAffinityMask(GetCurrentProcess(), &own, &all) && own == 1 && all != 1);
         FAILS(SetThreadAffinityMask(GetCurrentThread(), 2), 87);
-        CHECK(SetProcessAffinityMask(GetCurrentProcess(), all));
+        CHECK(SetThreadAffinityMask(GetCurrentThread(), 3) && GetThreadGroupAffinity(GetCurrentThread(), g) && g[0].Mask == 1);
+        CHECK(SetProcessAffinityMask(GetCurrentProcess(), all) && SetThreadAffinityMask(GetCurrentThread(), all) == 1);
         IS(SetThreadIdealProcessor(GetCurrentThread(), 1), 0);
         IS(SetThreadIdealProcessor(GetCurrentThread(), 8 * sizeof(void *)), 1);
         ULONG sets[4] = { 256, 257 }, got[4] = {}, need = 9;
