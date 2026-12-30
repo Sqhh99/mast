@@ -29,6 +29,10 @@ try epic/Game/Shipping/One epic/Game/Data/data 'D:\Shipping\One\place.exe D:\Shi
 # MetaTrader's folder has its name below D:, for each program in it.
 mkdir -p "$out/trader/MetaTrader 5"; touch "$out/trader/MetaTrader 5/MetaEditor64.exe"
 try "trader/MetaTrader 5" "trader/MetaTrader 5/MQL5/data" 'D:\MetaTrader 5\place.exe D:\MetaTrader 5 there' 'MQL5\data'
+# So has the folder of a game that knows its archives' files by its path, also in the sandbox.
+mkdir -p "$out/ring/Ring/Game" "$out/boxedring/Ring/Game"; touch "$out/ring/Ring/Game/Data0.bhd" "$out/boxedring/Ring/Game/Data0.bhd"
+try ring/Ring/Game ring/Ring/Game/sd/data 'D:\Game\place.exe D:\Game there' 'sd\data'
+MAST_SANDBOX=on try boxedring/Ring/Game boxedring/Ring/Game/sd/data 'D:\Game\place.exe D:\Game there' 'sd\data'
 try none/Game/pc none/Game/pc/data 'D:\place.exe D:\ there' data
 MAST_SANDBOX=on try boxedgog/Game/pc boxedgog/Game/EDIT/data 'D:\pc\place.exe D:\pc there | D:\pc\place.exe D:\pc there' '..\EDIT\data' child
 MAST_SANDBOX=on try boxed/Game/bin boxed/Game/share/data 'D:\bin\place.exe D:\bin there' '..\share\data'

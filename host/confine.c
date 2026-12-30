@@ -180,11 +180,16 @@ static int installed_here(const char *path, size_t size) {
     return is;
 }
 // Whether the programs of a folder have to see its name. MetaEditor takes a script's files only from below its own folder, whose path it
-// puts a backslash behind: at the root of a drive, whose path ends with one, it refuses each of them, metalsharp/mast#22.
+// puts a backslash behind: at the root of a drive, whose path ends with one, it refuses each of them, metalsharp/mast#22. ELDEN RING knows
+// what is in its archives, Data0.bhd and more, by its folder's path with a slash behind: at a root it looks for its characters' scripts on
+// the disk, where there are none, and nobody in the game can walk.
 static int wants_name(const char *path, size_t size) {
+    static const char *const signs[] = { "MetaEditor64.exe", "Data0.bhd" };
     char at[PATH_MAX];
     struct stat st;
-    return snprintf(at, sizeof at, "%.*sMetaEditor64.exe", (int)size, path) < (int)sizeof at && !stat(at, &st) && S_ISREG(st.st_mode);
+    for (size_t i = 0; i < sizeof signs / sizeof *signs; i++)
+        if (snprintf(at, sizeof at, "%.*s%s", (int)size, path, signs[i]) < (int)sizeof at && !stat(at, &st) && S_ISREG(st.st_mode)) return 1;
+    return 0;
 }
 // Of a program in a folder that the person added, see host/folders.c, that whole folder. `size` is how much of the path it is, with its slash.
 size_t mast_folder_drive(const char *program, size_t size) { size_t up = wants_name(program, size) ? above(program, size) : 0; return up ? up : size; }

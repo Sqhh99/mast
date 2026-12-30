@@ -35,7 +35,7 @@ mast containers path ID
 | Drive | What it is |
 | --- | --- |
 | `C:` | Its container, with Windows' own files below it |
-| `D:` | The folder that the program is in. For one in a folder of programs, as `Game/Binaries/Win64`, and for a game that GOG or Epic installed, it is the game's folder over that. For one in [a folder that you added](#a-game-with-several-programs) it is that folder. MetaTrader 5's is below it with its name, as `D:\MetaTrader 5` |
+| `D:` | The folder that the program is in. For one in a folder of programs, as `Game/Binaries/Win64`, and for a game that GOG or Epic installed, it is the game's folder over that. For one in [a folder that you added](#a-game-with-several-programs) it is that folder. MetaTrader 5's is below it with its name, as `D:\MetaTrader 5`, and so is ELDEN RING's, as `D:\Game`: both need a folder with a name |
 | `E:` | The folder that it was started in |
 | `F:` to `Y:` | Folders you picked in a file dialog. The program keeps access to them |
 
