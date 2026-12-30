@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # tests/locale/run.sh: the user's locale and language, and the keyboard's layout, in 64-bit and 32-bit programs. Each run
-# is told its own by MAST_LOCALE, MAST_LANGUAGE and MAST_KEYBOARD, so that the Mac's are neither asked nor changed.
+# is told its own by MAST_LOCALE, MAST_LANGUAGE and MAST_KEYBOARD, so that the Mac's are neither asked nor changed. pages.c is about the
+# code pages of Japanese, Chinese and Korean.
 # MAST names another mast than the one in build/.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -43,5 +44,7 @@ for kind in x86_64 i686; do
   one en-US en $mac.US us window us
   one en-US en $mac.French fr window fr
   one en-US en $mac.French,$mac.German next window next
+  $kind-w64-mingw32-gcc -O2 -Wall -static "$here/pages.c" -o "$out/$kind.exe"
+  one en-US en $mac.US none pages
 done
 [ "$failed" = 0 ] && echo "locale: passed" || { echo "locale: $failed failed"; exit 1; }

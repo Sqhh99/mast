@@ -54,6 +54,7 @@ pub fn CharNextExA<S: Sys>(s: &S, page: u64, at: u64, _flags: u64) -> Answer {
     if c == 0 { return Ok(at); }
     Ok(if crate::k_text::IsDBCSLeadByteEx(s, page & 0xFFFF, c)? != 0 && s.r8(at + 1)? != 0 { at + 2 } else { at + 1 })
 }
+/// CharPrevExA: from the start on, as a byte alone doesn't say whether it is the second of a character.
 pub fn CharPrevExA<S: Sys>(s: &S, page: u64, start: u64, now: u64, flags: u64) -> Answer {
     let mut at = start;
     while at < now { let next = CharNextExA(s, page, at, flags)?; if next >= now || next == at { break; } at = next; }

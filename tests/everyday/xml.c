@@ -211,6 +211,8 @@ static void reading(void) {
     NODES("\xFE\xFF\0<\0a\0/\0>", "0:1 |a|/\n");
     NODES("<\0a\0/\0>\0", "0:1 |a|/\n");
     NODES("<?xml version='1.0' encoding='windows-1252'?><a>\x80\xE9</a>", "0:17 |xml| [||version=1.0] [||encoding=windows-1252]\n0:1 |a|\n1:3 ||\\20ac\\00e9\n1:15 |a|\n");
+    // Two bytes to a character, the second of which may be a bracket, wherever the stream cuts them.
+    NODES("<?xml version='1.0' encoding='shift_jis'?><a>\x93\xFA\x96{\x8C\xEA\xB1\x81\x5B</a>", "0:17 |xml| [||version=1.0] [||encoding=shift_jis]\n0:1 |a|\n1:3 ||\\65e5\\672c\\8a9e\\ff71\\30fc\n1:15 |a|\n");
     NODES("<a xml:space='preserve' xml:lang='en'> </a>",
         "0:1 |a| [http://www.w3.org/XML/1998/namespace|xml|space=preserve] [http://www.w3.org/XML/1998/namespace|xml|lang=en]\n1:13 || \n1:15 |a|\n");
     // What is wrong, and where.
@@ -374,6 +376,11 @@ static void writing(void) {
     w->v->SetProperty(w, 2, 1); w->v->SetOutput(w, out); out->lpVtbl->Release(out);
     CHECK(w->v->StartDocument(w, 2) == S_OK && w->v->Element(w, 0, L"a", 0, L"\x20AC\x3A9\xD83D\xDE00") == S_OK);
     WROTE("<?xml version=\"1.0\" encoding=\"windows-1252\" standalone=\"no\"?><a>\x80&#x3A9;&#x1F600;</a>");
+    w = writer(&s);
+    CHECK(output_name(&s, 0, L"shift_jis", &out) == S_OK);
+    w->v->SetProperty(w, 2, 1); w->v->SetOutput(w, out); out->lpVtbl->Release(out);
+    CHECK(w->v->StartDocument(w, 0) == S_OK && w->v->Element(w, 0, L"a", 0, L"\x65E5\x8868\xFF71\xAC00") == S_OK);
+    WROTE("<?xml version=\"1.0\" encoding=\"shift_jis\"?><a>\x93\xFA\x95\\\xB1&#xAC00;</a>");
     w = writer(&s); w->v->SetProperty(w, 2, 1); w->v->Element(w, 0, L"a", 0, 0); WROTE("\xEF\xBB\xBF<a />");
 
     // From a reader to a writer.

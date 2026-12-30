@@ -116,6 +116,8 @@ in 8002: 1 error 0
 out 11: 1 error 0
 bytes 6
 in 2: 1 error 0
+4/4 code pages: <65e5><672c><30a2><4e2d>
+in 2: 1 error 0
 4/4 open: ab<d83d><de00>
 in 2: 0 error 0
 0/0 closed: 

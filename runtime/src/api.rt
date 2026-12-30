@@ -8591,7 +8591,6 @@ pub fn user_CharUpperW(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let 
 pub fn user_CharLowerW(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user::CharLowerW(&s, a0); finish(&s, m, r) }
 pub fn user_CharNextW(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user::CharNextW(&s, a0); finish(&s, m, r) }
 pub fn user_CharPrevW(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user::CharPrevW(&s, a0, a1); finish(&s, m, r) }
-pub fn user_CharPrevExA(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user::CharPrevExA(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn user_CharUpperA(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user::CharUpperA(&s, a0); finish(&s, m, r) }
 pub fn user_CharLowerA(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user::CharLowerA(&s, a0); finish(&s, m, r) }
 pub fn user_GetMessageW(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user::GetMessageW(&s, a0, a1, a2, a3); finish(&s, m, r) }
@@ -9151,6 +9150,7 @@ pub fn user_more_CharUpperBuffA(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac {
 pub fn user_more_CharLowerBuffW(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user_more::CharLowerBuffW(&s, a0, a1); finish(&s, m, r) }
 pub fn user_more_CharLowerBuffA(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user_more::CharLowerBuffA(&s, a0, a1); finish(&s, m, r) }
 pub fn user_more_CharNextExA(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user_more::CharNextExA(&s, a0, a1, a2); finish(&s, m, r) }
+pub fn user_more_CharPrevExA(t: u64, a0: u64, a1: u64, a2: u64, a3: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user_more::CharPrevExA(&s, a0, a1, a2, a3); finish(&s, m, r) }
 pub fn user_more_CharNextA(t: u64, a0: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user_more::CharNextA(&s, a0); finish(&s, m, r) }
 pub fn user_more_CharPrevA(t: u64, a0: u64, a1: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user_more::CharPrevA(&s, a0, a1); finish(&s, m, r) }
 pub fn user_more_AttachThreadInput(t: u64, a0: u64, a1: u64, a2: u64) -> u64 { let s = Mac { thread: t }; let m = s.t(SCRATCH); let r = crate::user_more::AttachThreadInput(&s, a0, a1, a2); finish(&s, m, r) }

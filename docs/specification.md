@@ -948,8 +948,8 @@ Ubisoft Connect's and Notepad++'s installers show, scroll and select.
 > [!NOTE]
 > **Not there**: `CreateTextServices`; ITextFont, ITextPara, stories, and Open, Save, MoveWhile and MoveUntil of the text object model;
 > pictures in RTF, and embedded objects in what is written; activating an embedded object, and undo while there is one; justified
-> lines, tabs that center or align to the right, and drawn table borders; input of East Asian text in place, and code pages with two bytes to a
-> character, whose characters show as U+FFFD; drag and drop of text; the program's own word-break procedure, which is kept and not
+> lines, tabs that center or align to the right, and drawn table borders; input of East Asian text in place, and code page
+> 1361, whose characters show as U+FFFD; drag and drop of text; the program's own word-break procedure, which is kept and not
 > called.
 
 `tests/narrow/both.sh rich` tests the messages, streams and objects in both widths, and `tests/gui/rich.c` the picture.
@@ -1274,7 +1274,7 @@ A program doesn't start when a DLL among its imports is missing, even if it woul
 | `fltlib.dll`, `virtdisk.dll`, `wofutil.dll`, `ksuser.dll`, `newdev.dll` | Say that there is no such filter, disk, overlay or device. No driver of Windows runs in Mast. `FilterGetDosName` finds a volume's letter |
 | `rtutils.dll`, `davclnt.dll`, `dhcpcsvc6.dll` | Tracing that is off, a WebDAV client without connections, and DHCP options that the Mac doesn't tell (`everyday.rt`) |
 | `atl.dll` | ActiveX controls in a program's windows (`atl.rt`): the window class `AtlAxWin`, `AtlAxCreateControl` and the rest of them, with a host that has the interfaces of a container and the ambient properties; connection points, interfaces for other threads, sizes in 1/100 mm. What only ATL's headers describe isn't there, above all `AtlModuleInit` and its like, so a component that was built against `atl.dll` doesn't run |
-| `mlang.dll` | Code pages, the names of languages, conversions with a state, the fonts and scripts of a text, breaks of lines, and guesses at a text's code page (`mlang.rt`). The Asian code pages are described and not converted |
+| `mlang.dll` | Code pages, the names of languages, conversions with a state, the fonts and scripts of a text, breaks of lines, and guesses at a text's code page (`mlang.rt`). Of the Asian code pages it converts 932, 936, 949 and 950 and describes the others |
 | `httpapi.dll` | An HTTP server for programs (`httpapi.rt`), inside of the program's process: both versions of the interface, URL groups, request queues, bodies in parts. No HTTPS, and no port that is shared by processes |
 | `websocket.dll` | The frames of WebSocket for a client and a server, which the program carries itself (`websocket.rt`) |
 | `mferror.dll` | The texts of Media Foundation's errors, in words of Mast's own (`signatures/mferror.messages`) |

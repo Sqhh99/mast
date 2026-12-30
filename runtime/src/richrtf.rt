@@ -166,20 +166,29 @@ impl<'a, S: Sys> Reader<'a, S> {
         let page = if self.dest() == TEXT || self.dest() == LIST_TEXT || self.dest() == MARKER { peek(self.group() + G_FONT) } else { self.page };
         if page == SYMBOLS && c >= 32 { let k = self.symbol(c); self.put(k); return; }
         if c < 0x80 { self.put(c); return; }
-        // What the code page lacks here, as those with two bytes to a character, shows as one mark for each character.
+        // What is in a code page that isn't here shows as a mark.
         let page = if page == SYMBOLS { self.page } else { page };
-        if !crate::text::known(page) {
-            if (page == 932 || page == 936 || page == 949 || page == 950) && c > 0x80 && !(page == 932 && c >= 0xA0 && c < 0xE0) {
-                // The second byte belongs to it.
-                if self.get(self.here) == 92 && self.get(self.here + 1) == 39 { self.here += 4; } else if self.get(self.here) >= 0x40 && self.get(self.here) != 92 { self.here += 1; }
+        if !crate::text::known(page) { self.put(0xFFFD); return; }
+        let both = crate::own::scratch(self.s, 8);
+        let mut size = 1u64;
+        poke8(both, c);
+        if let Some(d) = crate::text::double(page) {
+            if d.leads(c) {
+                if let Some((second, length)) = self.second() { poke8(both + 1, second); size = 2; self.here += length; }
             }
-            self.put(0xFFFD);
-            return;
         }
-        let one = crate::own::scratch(self.s, 8);
-        poke8(one, c);
-        let (w, _) = crate::text::widen(self.s, page, one, 1);
-        self.put(w.get(0));
+        let (w, _) = crate::text::widen(self.s, page, both, size);
+        let mut i = 0u64;
+        while i < w.count { self.put(w.get(i)); i += 1; }
+    }
+    /// The byte after a lead byte and how much of the source it takes: in hex, with a backslash before it, or as it is.
+    fn second(&self) -> Option<(u64, u64)> {
+        let (a, b) = (self.get(self.here), self.get(self.here + 1));
+        if a != 92 { return if a >= 0x40 && a < 0x100 && a != 123 && a != 125 { Some((a, 1)) } else { None }; }
+        if b == 92 || b == 123 || b == 125 { return Some((b, 2)); }
+        if b != 39 { return None; }
+        let v = hex_digit(self.get(self.here + 2)) << 4 | hex_digit(self.get(self.here + 3));
+        if v >= 0x40 && v < 0x100 { Some((v, 4)) } else { None }
     }
     /// The Unicode character that looks like one of a symbol font.
     fn symbol(&self, c: u64) -> u64 {

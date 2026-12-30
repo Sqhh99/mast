@@ -12,5 +12,6 @@
     ret
 .endm
     place _mast_table_pages, _mast_code_pages
+    place _mast_table_doubles, _mast_double_pages
     place _mast_table_upper, _mast_upper
     place _mast_table_lower, _mast_lower
