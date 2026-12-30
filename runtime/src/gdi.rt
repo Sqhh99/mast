@@ -426,8 +426,10 @@ pub fn window_dc<S: Sys>(s: &S, w: u64, whole: bool, clip_children: bool) -> u64
     poke(d + D_FONT, font);
     h
 }
-/// The DC that BeginPaint gives: its window's client area, only where `update` (surface coordinates) is.
+/// The DC that BeginPaint gives: its window's client area, only where `update` (surface coordinates) is. Nowhere if UpdateLayeredWindow
+/// gave the window its picture, which stays as it is until the next one: DefWindowProc's background would be drawn over it.
 pub fn paint_dc<S: Sys>(s: &S, w: u64, update: u64) -> u64 {
+    if crate::layered::pictured(w) { region::clear(update); }
     let style = peek(w + window::W_STYLE);
     let h = own_or_new(s, w, false, style & window::WS_CLIPCHILDREN != 0);
     let d = object(s, h);
