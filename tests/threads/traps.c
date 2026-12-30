@@ -103,6 +103,8 @@ int main(int given, char **words) {
     RAISES("ud2", "\x0F\x0B", EXCEPTION_ILLEGAL_INSTRUCTION, 0);
     RAISES("ud1", "\x0F\xB9\xC0", EXCEPTION_ILLEGAL_INSTRUCTION, 0);
     RAISES("int3", "\xCC", EXCEPTION_BREAKPOINT, 0);
+    // Protections look for a debugger with it, and their handlers go on without a change to the context.
+    RAISES("int 2Dh is over when its handler is asked", "\xCD\x2D\x90", EXCEPTION_BREAKPOINT, 2);
     if (!rosetta) RAISES("icebp", "\xF1", EXCEPTION_SINGLE_STEP, 1);
     RAISES("hlt", "\xF4", EXCEPTION_PRIV_INSTRUCTION, 0);
     RAISES("cli", "\xFA", EXCEPTION_PRIV_INSTRUCTION, 0);
