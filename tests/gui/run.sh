@@ -45,6 +45,11 @@ for c in x86_64 i686; do
   $c-w64-mingw32-gcc -O1 -Wall "$here/afar.c" -lgdi32 -o "$out/program/afar-$c.exe"
   MAST_CONTAINERS="$PWD/$out/containers" timeout 60 "$mast" run "$out/program/afar-$c.exe" || code=$((code + 1))
 done
+# A layered window that gives a new picture whenever it is asked to paint.
+for c in x86_64 i686; do
+  $c-w64-mingw32-gcc -O1 -Wall "$here/pictures.c" -lgdi32 -o "$out/program/pictures-$c.exe"
+  MAST_CONTAINERS="$PWD/$out/containers" timeout 60 "$mast" run "$out/program/pictures-$c.exe" || code=$((code + 1))
+done
 # The rich edit control's pictures.
 MAST_CONTAINERS="$PWD/$out/containers" "$mast" run "$out/program/rich.exe" || code=$((code + $?))
 # The notification area, clicked by a script, which waits for the program's words in the host's log.

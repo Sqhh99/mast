@@ -146,9 +146,11 @@ fn update_of(w: u64) -> u64 {
 }
 /// Adds an area of a window's client area, a region of its client coordinates or 0 for all of it, to what it must
 /// paint; and the same area to its children's, as `kids` says.
+///
+/// A window whose picture UpdateLayeredWindow gave gets WM_PAINT too when the program asks for it: many give the next picture there. What
+/// Mast asks for by itself, as when a window is shown, passes it by, see `invalidate_all`, since the picture is still there.
 pub fn invalidate<S: Sys>(s: &S, w: u64, area: u64, erase: bool, kids: u64, frame: bool) {
-    // A window whose picture UpdateLayeredWindow gave has nothing of its own to paint.
-    if w == 0 || !shown(w) || crate::layered::pictured(w) { return; }
+    if w == 0 || !shown(w) { return; }
     if peek(w + W_FLAGS) & window::F_FOREIGN != 0 { crate::foreign::invalidate(s, w, area, erase, kids, frame); return; }
     if s.p(VOICE) != 0 { crate::voice::drawn(s, w); }
     let client = window::client_rect(w);
@@ -161,13 +163,14 @@ pub fn invalidate<S: Sys>(s: &S, w: u64, area: u64, erase: bool, kids: u64, fram
     }
     let mut f = peek(w + W_FLAGS);
     if erase { f |= F_ERASE; }
-    if frame { f |= F_NCPAINT; }
+    // The picture has the frame too, which would be drawn over it.
+    if frame && !crate::layered::pictured(w) { f |= F_NCPAINT; }
     poke(w + W_FLAGS, f);
     if peek(w + W_THREAD) != s.thread() { window::wake_owner(s, w); }
     if kids == KIDS_NONE || (kids == KIDS_BY_STYLE && peek(w + W_STYLE) & WS_CLIPCHILDREN != 0) { return; }
     let mut c = peek(w + W_CHILD);
     while c != 0 {
-        if shown(c) {
+        if shown(c) && !crate::layered::pictured(c) {
             let cr = window::rect_in_parent(c);
             let (ox, oy) = (cr.l + peek(c + W_CL) as i64, cr.t + peek(c + W_CT) as i64);
             if area == 0 { invalidate(s, c, 0, erase, kids, true); } else if region::touches(area, cr) {
@@ -187,10 +190,10 @@ fn invalidate_rect<S: Sys>(s: &S, w: u64, r: Rect, erase: bool, kids: u64, frame
     region::free(a);
 }
 /// All of a window and its children, frame and all.
-pub fn invalidate_all<S: Sys>(s: &S, w: u64, erase: bool) { invalidate(s, w, 0, erase, KIDS_ALL, true); }
+pub fn invalidate_all<S: Sys>(s: &S, w: u64, erase: bool) { if w != 0 && !crate::layered::pictured(w) { invalidate(s, w, 0, erase, KIDS_ALL, true); } }
 /// What a window that moved or went away showed of its parent: `r` in the parent's client coordinates.
 pub fn invalidate_parent_area<S: Sys>(s: &S, p: u64, r: Rect) {
-    if p == 0 || p == window::desktop(s) || p == window::message_root(s) { return; }
+    if p == 0 || p == window::desktop(s) || p == window::message_root(s) || crate::layered::pictured(p) { return; }
     invalidate_rect(s, p, r, true, KIDS_ALL, false);
 }
 /// Takes an area away from what a window must paint, or all of it and its flags.

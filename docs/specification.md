@@ -842,6 +842,10 @@ A thread that draws another one's layered window with `UpdateLayeredWindow` does
 all its windows by one thread, which the windows' thread waits for. The window gets `WM_SIZE` and `WM_MOVE` when it next looks for
 messages. `SetWindowPos` with `SWP_ASYNCWINDOWPOS` is done then too. `tests/gui/afar.c`.
 
+A window that has its picture from `UpdateLayeredWindow` gets `WM_PAINT` when the program asks for it, as with `InvalidateRect`, since many
+give the next picture there. What it draws with the DC of `BeginPaint` isn't shown, nor are a background or a frame of `DefWindowProc`'s.
+`tests/gui/pictures.c`.
+
 > [!NOTE]
 > **Still open**: an added font is seen only by the process that added it, also without `FR_PRIVATE`; a font is listed once, not once for each
 > character set; there is no kerning; of `ETO_PDY` only the steps along the line are used; a metafile that is recorded is still one
