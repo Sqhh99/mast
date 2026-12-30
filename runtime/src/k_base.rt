@@ -450,10 +450,13 @@ pub fn SetProcessAffinityMask<S: Sys>(s: &S, h: u64, mask: u64) -> Answer {
     s.set_p(BINDS, 1);
     Ok(1)
 }
+/// The page has it fail if one of the processors isn't the process's. Programs give all bits for "any processor", whatever the Mac has, and
+/// end a thread that it fails for: what isn't there doesn't count, and it fails if nothing is left. See docs/deviations.md.
 pub fn SetThreadAffinityMask<S: Sys>(s: &S, h: u64, mask: u64) -> Answer {
     let o = match object::get(s, h, object::THREAD_OBJECT) { Ok(o) => o, Err(e) => return refuse(s, e) };
     let may = match object::get(s, object::THIS_PROCESS, object::PROCESS_OBJECT) { Ok(p) => bound(s, p), Err(_) => processors_mask(s) };
-    if mask == 0 || mask & !may != 0 { return fail(s, ERROR_BAD_PARAMETER); }
+    let mask = mask & may;
+    if mask == 0 { return fail(s, ERROR_BAD_PARAMETER); }
     let before = bound(s, o);
     poke(o + object::AFFINITY, mask);
     s.set_p(BINDS, 1);

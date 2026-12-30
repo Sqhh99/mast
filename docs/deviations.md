@@ -70,6 +70,7 @@ Most have one of three reasons:
 | Assemblies side by side | A DLL is taken from `WinSxS` only if a manifest names its assembly | It is also taken, of the newest version, without a manifest: the Visual C++ runtimes of 2005 and 2008 before Mast's own, anything else once nothing else has the name. `FindActCtxSectionString` says the same | A game finds the C++ library that its redistributable installed |
 | A bare copy of a Visual C++ runtime of 2005 or 2008 beside a program | It ends the program with "R6034": only an installed one, or one with its manifest beside it, runs | Mast installs the copy in the container's `WinSxS` and takes it from there | Games bring them so, and count on a setup that ran before |
 | The `WNet` functions | Network connections | No network and no connections | The Mac mounts shares itself |
+| `SetThreadAffinityMask` | It fails if the mask has a processor that isn't the process's | Such processors don't count, and it fails if no other is left | Wwise, the sound engine of many games, gives all 32 bits for any processor. When that fails it doesn't start, and a game ended for it |
 | User-mode scheduling | `EnterUmsSchedulingMode` and its kin | `ERROR_NOT_SUPPORTED` | Windows 11 has the same answer |
 
 ---
