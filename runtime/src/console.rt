@@ -69,9 +69,9 @@ pub fn read_text<S: Sys>(s: &S, count: u64) -> Result<Wide, u64> {
 
 pub fn read_bytes<S: Sys>(s: &S, to: u64, count: u64) -> Result<u64, u64> {
     if count == 0 { return Ok(0); }
-    // In a code page each unit is one byte; in UTF-8 it may be three.
+    // In a code page each unit is one byte, or two in those of East Asia; in UTF-8 it may be three.
     let page = s.p(INPUT_PAGE);
-    let words = read_text(s, if page == text::UTF8 { most(count / 3, 1) } else { count })?;
+    let words = read_text(s, if page == text::UTF8 { most(count / 3, 1) } else if text::double(page).is_some() { most(count / 2, 1) } else { count })?;
     let (at, size, _) = text::narrow(s, page, words, 63);
     let n = least(size, count);
     copy(to, at, n);

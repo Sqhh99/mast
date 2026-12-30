@@ -89,6 +89,15 @@ static void functions(void)
     n = 2; k = 100;
     hr = wide(NULL, 65001, "x\xC3", &n, w, &k); CHECK(hr == S_OK && k == 2 && w[1] == 0xFFFD);
     // Asking for the size doesn't move on.
+    // The two bytes of a Japanese character in two calls, and one that ends in between.
+    mode = 0; n = 2; k = 100;
+    hr = wide(&mode, 932, "a\x93", &n, w, &k); CHECK(hr == S_OK && k == 1 && w[0] == 'a' && mode != 0);
+    n = 2; k = 100;
+    hr = wide(&mode, 932, "\xFA" "b", &n, w, &k); CHECK(hr == S_OK && k == 2 && w[0] == 0x65E5 && w[1] == 'b' && mode == 0);
+    n = 1; k = 100;
+    hr = wide(NULL, 932, "\x93", &n, w, &k); CHECK(hr == S_OK && k == 1 && w[0] == 0x30FB);
+    mode = 0; n = 2; k = 100;
+    hr = narrow(&mode, 936, L"\x4E2D\x6587", &n, a, &k); CHECK(hr == S_OK && k == 4 && !memcmp(a, "\xD6\xD0\xCE\xC4", 4));
     mode = 0; n = 1; k = 0;
     hr = wide(&mode, 65001, "\xC3", &n, NULL, &k); CHECK(hr == S_OK && k == 0 && mode == 0);
     mode = 0; n = 1; k = 100;
@@ -349,6 +358,10 @@ static void fonts(void *link, void *link2, void *only)
     hr = M(link, 3, (void *, WCHAR, DWORD *), 'a', &chars); CHECK(hr == S_OK && chars == 0x1F01FF);
     hr = M(link, 3, (void *, WCHAR, DWORD *), 0x44F, &chars); CHECK(hr == S_OK && (chars & 4) && !(chars & 1));
     hr = M(link, 3, (void *, WCHAR, DWORD *), 0xE01, &chars); CHECK(hr == S_OK && chars == 0x10000);
+    // An ideograph of Japan's own, one of all four, and a syllable of Korean.
+    hr = M(link, 3, (void *, WCHAR, DWORD *), 0x8FBC, &chars); CHECK(hr == S_OK && chars == 0x60000);
+    hr = M(link, 3, (void *, WCHAR, DWORD *), 0x4E2D, &chars); CHECK(hr == S_OK && chars == 0x1E0000);
+    hr = M(link, 3, (void *, WCHAR, DWORD *), 0xAC00, &chars); CHECK(hr == S_OK && chars == 0x80000);
     hr = M(link, 4, (void *, WCHAR *, LONG, DWORD, DWORD *, LONG *), japan, 8, 1, &set, &n); CHECK(hr == S_OK && n == 3 && (set & 1));
     hr = M(link, 4, (void *, WCHAR *, LONG, DWORD, DWORD *, LONG *), japan + 3, 5, 1, &set, &n); CHECK(hr == S_OK && n == 2 && (set & 0x20000));
     hr = M(link, 4, (void *, WCHAR *, LONG, DWORD, DWORD *, LONG *), japan, 8, 0, &set, &n); CHECK(hr == S_OK && n == 8 && (set & 0x20000));

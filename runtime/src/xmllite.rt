@@ -494,9 +494,9 @@ fn converted<S: Sys>(s: &S, r: u64) -> u64 {
         }
         if i < size && last { poke(r + R_BROKEN, WC_XMLCHARACTER); i = size; }
     } else {
-        let (w, _) = crate::text::widen(s, how, at, size);
+        i = if !last && crate::text::breaks_off(how, at, size) { size - 1 } else { size };
+        let (w, _) = crate::text::widen(s, how, at, i);
         for k in 0..w.count { put(r, w.get(k)); }
-        i = size;
     }
     copy(at, at + i, size - i);
     poke(r + R_RAW_SIZE, size - i);

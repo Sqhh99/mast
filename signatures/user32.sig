@@ -7,7 +7,6 @@ CharUpperW ptr(ptr) implemented
 CharLowerW ptr(ptr) implemented
 CharNextW ptr(ptr) implemented
 CharPrevW ptr(ptr,ptr) implemented
-CharPrevExA ptr(u16,ptr,ptr,u32) partial
 CharUpperA ptr(ptr) implemented
 CharLowerA ptr(ptr) implemented
 GetMessageW i32(ptr,handle,u32,u32) implemented
@@ -608,6 +607,7 @@ CharUpperBuffA u32(ptr,u32) implemented
 CharLowerBuffW u32(ptr,u32) implemented
 CharLowerBuffA u32(ptr,u32) implemented
 CharNextExA ptr(u16,ptr,u32) implemented
+CharPrevExA ptr(u16,ptr,ptr,u32) implemented
 CharNextA ptr(ptr) implemented
 CharPrevA ptr(ptr,ptr) implemented
 AttachThreadInput bool(u32,u32,bool) implemented

@@ -8619,7 +8619,6 @@ mast_user_CharUpperW runtime::api::user_CharUpperW ii>i
 mast_user_CharLowerW runtime::api::user_CharLowerW ii>i
 mast_user_CharNextW runtime::api::user_CharNextW ii>i
 mast_user_CharPrevW runtime::api::user_CharPrevW iii>i
-mast_user_CharPrevExA runtime::api::user_CharPrevExA iiiii>i
 mast_user_CharUpperA runtime::api::user_CharUpperA ii>i
 mast_user_CharLowerA runtime::api::user_CharLowerA ii>i
 mast_user_GetMessageW runtime::api::user_GetMessageW iiiii>i
@@ -9179,6 +9178,7 @@ mast_user_more_CharUpperBuffA runtime::api::user_more_CharUpperBuffA iii>i
 mast_user_more_CharLowerBuffW runtime::api::user_more_CharLowerBuffW iii>i
 mast_user_more_CharLowerBuffA runtime::api::user_more_CharLowerBuffA iii>i
 mast_user_more_CharNextExA runtime::api::user_more_CharNextExA iiii>i
+mast_user_more_CharPrevExA runtime::api::user_more_CharPrevExA iiiii>i
 mast_user_more_CharNextA runtime::api::user_more_CharNextA ii>i
 mast_user_more_CharPrevA runtime::api::user_more_CharPrevA iii>i
 mast_user_more_AttachThreadInput runtime::api::user_more_AttachThreadInput iiii>i

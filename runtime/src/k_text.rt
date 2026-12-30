@@ -46,6 +46,8 @@ pub fn WideCharToMultiByte<S: Sys>(s: &S, page: u64, flags: u64, from: u64, coun
     } else if flags & !0x6F0 != 0 || flags & 0x80 != 0 { return fail(s, ERROR_INVALID_FLAGS); }
     let w = counted(s, from, count)?;
     let letter = if other == 0 { 63 } else { s.r8(other)? };
+    // It may have two bytes itself.
+    let letter = if other != 0 && leads(page, letter) { letter << 8 | s.r8(other + 1)? } else { letter };
     let (at, n, lost) = text::narrow(s, page, w, letter);
     if lost && flags & 0x80 != 0 { return fail(s, ERROR_NO_UNICODE); }
     s.want32(used, if lost { 1 } else { 0 })?;
@@ -57,16 +59,31 @@ pub fn WideCharToMultiByte<S: Sys>(s: &S, page: u64, flags: u64, from: u64, coun
 pub fn GetACP<S: Sys>(_s: &S) -> Answer { Ok(text::ANSI) }
 pub fn GetOEMCP<S: Sys>(_s: &S) -> Answer { Ok(text::OEM) }
 pub fn IsValidCodePage<S: Sys>(_s: &S, page: u64) -> Answer { Ok(if page > 3 && text::known(page) { 1 } else { 0 }) }
-/// No code page that is here has lead bytes.
+fn leads(page: u64, c: u64) -> bool { match text::double(page) { Some(d) => d.leads(c & 0xFF), None => false } }
+/// In the ANSI code page, which has none.
 pub fn IsDBCSLeadByte<S: Sys>(_s: &S, _c: u64) -> Answer { Ok(0) }
-pub fn IsDBCSLeadByteEx<S: Sys>(s: &S, page: u64, _c: u64) -> Answer { if text::known(text::real_page(page)) { Ok(0) } else { fail(s, ERROR_BAD_PARAMETER) } }
+pub fn IsDBCSLeadByteEx<S: Sys>(s: &S, page: u64, c: u64) -> Answer {
+    let page = text::real_page(page);
+    if text::known(page) { Ok(if leads(page, c) { 1 } else { 0 }) } else { fail(s, ERROR_BAD_PARAMETER) }
+}
+/// CPINFO: MaxCharSize 0, DefaultChar 4, and LeadByte 6: the first and the last of each run of lead bytes, then two zeros.
 pub fn GetCPInfo<S: Sys>(s: &S, page: u64, to: u64) -> Answer {
     let page = text::real_page(page);
     if !text::known(page) { return fail(s, ERROR_BAD_PARAMETER); }
     let p = s.span(to, 20, WRITE)?;
     fill(p, 0, 20);
-    poke32(p, if page == text::UTF8 { 4 } else { 1 });
+    poke32(p, if page == text::UTF8 { 4 } else if text::double(page).is_some() { 2 } else { 1 });
     poke8(p + 4, 63);
+    let (mut c, mut to) = (0x80u64, p + 6);
+    while c < 0x100 {
+        if leads(page, c) {
+            poke8(to, c);
+            while leads(page, c + 1) && c < 0xFF { c += 1; }
+            poke8(to + 1, c);
+            to += 2;
+        }
+        c += 1;
+    }
     Ok(1)
 }
 pub fn GetCPInfoExW<S: Sys>(s: &S, page: u64, _flags: u64, to: u64) -> Answer {
@@ -74,11 +91,12 @@ pub fn GetCPInfoExW<S: Sys>(s: &S, page: u64, _flags: u64, to: u64) -> Answer {
     let p = s.span(to, 544, WRITE)?;
     let page = text::real_page(page);
     fill(p + 20, 0, 524);
-    poke16(p + 18, if page == text::UTF8 { 0xFFFD } else { 63 });
+    poke16(p + 18, if page == text::UTF8 { 0xFFFD } else { match text::double(page) { Some(d) => d.none, None => 63 } });
     poke32(p + 20, page);
     let mut b = Buffer::new(s);
     b.number(page, true);
-    b.ascii(match page { 1252 => b"  (ANSI - Latin I)", 437 => b"  (OEM - United States)", 65001 => b"  (UTF-8)", _ => b"" });
+    b.ascii(match page { 1252 => b"  (ANSI - Latin I)", 437 => b"  (OEM - United States)", 65001 => b"  (UTF-8)", 932 => b"  (ANSI/OEM - Japanese Shift-JIS)",
+        936 => b"  (ANSI/OEM - Simplified Chinese GBK)", 949 => b"  (ANSI/OEM - Korean)", 950 => b"  (ANSI/OEM - Traditional Chinese Big5)", _ => b"" });
     let name = b.done();
     copy(p + 24, name.at, 2 * name.count);
     Ok(1)

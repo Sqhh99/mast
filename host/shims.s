@@ -103,6 +103,7 @@ _mast_own_places:
     place _mast_opcodes, _x86_opcodes
     place _mast_forms, _x86_forms
     place _mast_table_pages, _mast_code_pages
+    place _mast_table_doubles, _mast_double_pages
     place _mast_table_upper, _mast_upper
     place _mast_table_lower, _mast_lower
     place _mast_table_kinds, _mast_kinds

@@ -33,6 +33,16 @@ static int child(const char *what) {
     size(&c);
     printf("<consoles %d %d><size %dx%d>\n", GetConsoleMode(in, &mode) != 0, GetConsoleMode(out, &mode) != 0, c.X, c.Y);
     if (!strcmp(what, "short")) return 7;
+    if (!strcmp(what, "japanese")) {
+        // Two bytes to a character, with room for two of them at a time.
+        BYTE b[4], all[64]; DWORD had = 0;
+        printf("<page %d>\n", SetConsoleCP(932) && GetConsoleCP() == 932);
+        while (had < sizeof all - sizeof b && ReadFile(in, b, sizeof b, &n, NULL) && n) { memcpy(all + had, b, n); had += n; if (b[n - 1] == '\n') break; }
+        printf("<bytes");
+        for (DWORD i = 0; i < had; i++) printf(" %02X", all[i]);
+        printf(">\n");
+        return 8;
+    }
     if (!ReadConsoleA(in, line, sizeof line, &n, NULL)) return 1;
     while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) n--;
     printf("<line %.*s>\n", (int)n, line);
@@ -117,6 +127,17 @@ int main(int argc, char **argv) {
     CHECK(WaitForSingleObject(process, 10000) == WAIT_OBJECT_0 && GetExitCodeProcess(process, &code) && code == 7, "its code: %lu", code);
     CHECK(WaitForSingleObject(t, 10000) == WAIT_OBJECT_0 && ended == 1 && strstr(text, "<size 132x43>"), "all of the output: %s", text);
     finish(p);
+
+    // What is typed, in a code page of two bytes to a character.
+    memset(text, 0, sizeof text); length = ended = 0;
+    CreatePipe(&in_r, &in_w, NULL, 0); CreatePipe(&out_r, &out_w, NULL, 0);
+    CHECK(create((COORD){80, 25}, in_r, out_w, 0, &p) == S_OK, "one for Japanese");
+    CloseHandle(in_r); CloseHandle(out_w);
+    process = start(p, "japanese"); t = CreateThread(NULL, 0, reader, out_r, 0, NULL);
+    CHECK(shows("<page 1>") && WriteFile(in_w, "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E" "a\r", 11, &n, NULL) && shows("<bytes 93 FA 96 7B 8C EA 61 0D 0A>"), "Japanese that is typed");
+    CHECK(WaitForSingleObject(process, 10000) == WAIT_OBJECT_0 && GetExitCodeProcess(process, &code) && code == 8, "its code: %lu", code);
+    finish(p); WaitForSingleObject(t, 10000);
+    CloseHandle(t); CloseHandle(process); CloseHandle(in_w); CloseHandle(out_r);
 
     int said = 9;
     CHECK(with(NULL, &said) == S_OK && said == 2, "the console there is: %d", said);

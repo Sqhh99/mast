@@ -402,6 +402,9 @@ static void rtf(void) {
     text_of("text");
     get(SF_TEXT | SF_UNICODE);
     SAY("bytes %d", written);
+    // Two bytes to a character: both in hex, the second as a brace behind a backslash, and as a letter.
+    RTF("{\\rtf1{\\fonttbl{\\f0\\fcharset128 MS Gothic;}{\\f1\\fcharset134 SimSun;}}\\f0\\'93\\'fa\\'96\\{\\'83A\\f1\\'d6\\'d0}");
+    text_of("code pages");
     // Damaged ones do no harm.
     RTF("{\\rtf1 a{{{\\b b}\\u-10179?\\u-8704?");
     text_of("open");

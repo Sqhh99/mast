@@ -554,17 +554,18 @@ pub fn read<S: Sys>(s: &S, t: u64, w: Wide) -> bool {
         Err((code, at)) => { emptied(t); set_error(t, code, w, at); false }
     }
 }
-/// The code pages of the encodings that a declaration names, with 0 for those that Windows has and Mast doesn't convert, most of them of two bytes to a character.
+/// The code pages of the encodings that a declaration names, with 0 for those that Windows has and Mast doesn't convert. 949 has all of
+/// EUC-KR.
 const ENCODINGS: [(&[u8], u64); 58] = [
     (b"utf-8", 65001), (b"utf8", 65001), (b"utf-16", 65001), (b"utf-16le", 65001), (b"utf-16be", 65001), (b"ucs-2", 65001), (b"iso-10646-ucs-2", 65001),
     (b"us-ascii", 28591), (b"ascii", 28591), (b"iso-8859-1", 28591), (b"iso8859-1", 28591), (b"latin1", 28591), (b"iso-8859-2", 28592), (b"iso-8859-5", 28595),
     (b"iso-8859-7", 28597), (b"iso-8859-9", 28599), (b"iso-8859-15", 28605), (b"koi8-r", 20866), (b"koi8-u", 21866), (b"ibm437", 437),
     (b"ibm850", 850), (b"ibm852", 852), (b"cp866", 866), (b"ibm866", 866), (b"windows-874", 874), (b"windows-1250", 1250), (b"windows-1251", 1251),
     (b"windows-1252", 1252), (b"windows-1253", 1253), (b"windows-1254", 1254), (b"windows-1255", 1255), (b"windows-1256", 1256),
-    (b"windows-1257", 1257), (b"windows-1258", 1258), (b"shift_jis", 0), (b"shift-jis", 0), (b"gb2312", 0), (b"gbk", 0), (b"gb18030", 0), (b"big5", 0),
-    (b"unicode", 65001), (b"x-cp1250", 1250), (b"x-cp1251", 1251), (b"x-ansi", 1252), (b"x-sjis", 0), (b"x-gbk", 0), (b"hz-gb-2312", 0),
+    (b"windows-1257", 1257), (b"windows-1258", 1258), (b"shift_jis", 932), (b"shift-jis", 932), (b"gb2312", 936), (b"gbk", 936), (b"gb18030", 0), (b"big5", 950),
+    (b"unicode", 65001), (b"x-cp1250", 1250), (b"x-cp1251", 1251), (b"x-ansi", 1252), (b"x-sjis", 932), (b"x-gbk", 936), (b"hz-gb-2312", 0),
     (b"iso-8859-3", 0), (b"iso-8859-4", 0), (b"iso-8859-6", 0), (b"iso-8859-8", 0), (b"iso-8859-8-i", 0), (b"iso-8859-13", 0), (b"johab", 0),
-    (b"euc-kr", 0), (b"ks_c_5601-1987", 0), (b"euc-jp", 0), (b"iso-2022-jp", 0),
+    (b"euc-kr", 949), (b"ks_c_5601-1987", 949), (b"euc-jp", 0), (b"iso-2022-jp", 0),
 ];
 /// The code page of an encoding's name, or 0. Those of 16 bits are the caller's.
 pub fn page_of(name: Wide) -> u64 {

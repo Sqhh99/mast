@@ -6,8 +6,8 @@
 //! use it, through the class CMultiLanguage or through its few plain functions.
 //!
 //! The code pages with their names are Microsoft's list of code page identifiers. A conversion goes through UTF-16, with
-//! `text` for the pages that it has; UTF-7 (RFC 2152) and the two orders of UTF-16 are here. Partial: the pages of Japanese,
-//! Chinese and Korean are described but not converted, and detection doesn't find them.
+//! `text` for the pages that it has; UTF-7 (RFC 2152) and the two orders of UTF-16 are here. Partial: of the pages of Japanese,
+//! Chinese and Korean 932, 936, 949 and 950 are converted and the others only described, and detection finds none of them.
 
 use crate::comobj::*;
 use crate::effects::*;
@@ -421,7 +421,7 @@ fn decode<S: Sys>(s: &S, page: u64, at: u64, size: u64, mode: u64) -> (Wide, u64
         if big { let mut i = 0u64; while i < n { let u = peek16(to + 2 * i); poke16(to + 2 * i, u >> 8 | (u & 0xFF) << 8); i += 1; } }
         Wide { at: to, count: n }
     } else {
-        if page == UTF8 { left = tail(at, size); }
+        if page == UTF8 { left = tail(at, size); } else if text::breaks_off(page, at, size) { left = 1; }
         widen(s, page, at, size - left).0
     };
     let mut next = left;
@@ -469,11 +469,11 @@ fn encode<S: Sys>(s: &S, page: u64, w: Wide, flags: u64, other: Wide) -> (u64, u
         let (c, n, _) = decode16(w, i);
         if c < 0x80 { b.byte(c); i += 1; continue; }
         let mark = s.t(SCRATCH);
-        let (p, _, lost) = narrow(s, page, Wide { at: w.at + 2 * i, count: n }, 63);
-        let one = peek8(p);
+        let (p, size, lost) = narrow(s, page, Wide { at: w.at + 2 * i, count: n }, 63);
+        let (one, two) = (peek8(p), if size > 1 { peek8(p + 1) } else { 0 });
         s.set_t(SCRATCH, mark);
         i += n;
-        if !lost { b.byte(one); }
+        if !lost { b.byte(one); if two != 0 { b.byte(two); } }
         else if flags & BY_NAME != 0 && put_entity(&mut b, c) {}
         else if flags & (BY_NAME | BY_NUMBER) != 0 { b.text(b"&#"); b.number(c, false); b.byte(59); }
         else if flags & BY_TEXT != 0 && other.count != 0 { b.bytes(instead, instead_size); }
@@ -495,7 +495,7 @@ fn convert<S: Sys>(s: &S, source: u64, target: u64, j: &Job) -> Answer {
     let from = s.span(j.from, n * j.from_unit, READ)?;
     let mode = if j.mode == 0 { 0 } else { s.r32(j.mode)? };
     let (mut w, next) = decode(s, source, from, n * j.from_unit, mode);
-    if j.mode == 0 && next & SEVEN == 0 && next & 3 != 0 { let mut b = Buffer::new(s); b.wide(w); b.unit(0xFFFD); w = b.done(); }
+    if j.mode == 0 && next & SEVEN == 0 && next & 3 != 0 { let mut b = Buffer::new(s); b.wide(w); b.unit(match text::double(source) { Some(d) => d.none, None => 0xFFFD }); w = b.done(); }
     let other = if j.flags & BY_TEXT != 0 && j.other != 0 { s.wide(j.other)? } else { Wide { at: 0, count: 0 } };
     let (at, size) = encode(s, target, w, j.flags, other);
     let made = size / j.to_unit;
@@ -793,8 +793,7 @@ pub fn MastLang_CodePageToScriptID<S: Sys>(s: &S, _o: u64, page: u64, to: u64) -
 const SET: [(u64, u32); 14] = [(1252, 0), (1250, 1), (1251, 2), (1253, 3), (1254, 4), (1255, 5), (1256, 6), (1257, 7), (1258, 8), (874, 16), (932, 17), (936, 18), (949, 19), (950, 20)];
 const EVERY: u64 = 0x1F01FF;
 fn bit_of(page: u64) -> u64 { let mut i = 0usize; while i < SET.len() { if SET[i].0 == page { return 1 << SET[i].1; } i += 1; } 0 }
-/// The pages that have a character. Those of East Asia have what their standards share: the signs, the letters of Greek and Cyrillic, the
-/// kana; Partial: an ideograph is told to be in all four, whichever of them has it.
+/// The pages that have a character.
 fn pages_with<S: Sys>(s: &S, c: u64) -> u64 {
     if c < 0x80 { return EVERY; }
     let mut set = 0u64;
@@ -803,18 +802,7 @@ fn pages_with<S: Sys>(s: &S, c: u64) -> u64 {
     poke16(w, c);
     for (page, bit) in SET.iter() { if text::known(*page) && !narrow(s, *page, Wide { at: w, count: 1 }, 63).2 { set |= 1 << *bit; } }
     s.set_t(SCRATCH, mark);
-    let (japan, china, korea, taiwan) = (1u64 << 17, 1u64 << 18, 1u64 << 19, 1u64 << 20);
-    set | match c {
-        0x391..=0x3A1 | 0x3A3..=0x3A9 | 0x3B1..=0x3C1 | 0x3C3..=0x3C9 => japan | china | korea | taiwan,
-        0x401 | 0x410..=0x44F | 0x451 => japan | china | korea,
-        0x3000..=0x3002 | 0x3008..=0x3011 | 0xFF01..=0xFF5E => japan | china | korea | taiwan,
-        0x3041..=0x3093 | 0x30A1..=0x30F6 => japan | china | korea,
-        0x3105..=0x3129 => china | taiwan,
-        0x4E00..=0x9FA5 => japan | china | korea | taiwan,
-        0xAC00..=0xD7A3 | 0x3131..=0x318E => korea,
-        0xFF61..=0xFF9F => japan,
-        _ => 0,
-    }
+    set
 }
 pub fn MastLang_GetCharCodePages<S: Sys>(s: &S, _o: u64, c: u64, to: u64) -> Answer { if to == 0 { return Ok(E_INVALIDARG); } tell(s, to, pages_with(s, c & 0xFFFF)) }
 /// Goes on for as long as one page has all of the characters, and for as long as those from the start on have the pages that come first,
@@ -1124,8 +1112,8 @@ pub fn MastLang_BreakLineA<S: Sys>(s: &S, _o: u64, _locale: u64, page: u64, from
     if !text::known(page) { return Ok(E_FAIL); }
     let (w, valid) = widen(s, page, s.span(from, count, READ)?, count);
     let (n, more) = break_line(w, most_columns);
-    // A page of one byte for each character has the same counts. UTF-8 has its own.
-    let (n, more) = if page == UTF8 && valid { (narrow(s, page, w.first(n), 63).1, narrow(s, page, w.from(n).first(more), 63).1) } else { (n, more) };
+    // A page of one byte for each character has the same counts. The others have their own.
+    let (n, more) = if (page == UTF8 || text::double(page).is_some()) && valid { (narrow(s, page, w.first(n), 63).1, narrow(s, page, w.from(n).first(more), 63).1) } else { (n, more) };
     s.w32(line, least(n, count))?;
     s.w32(skip, more)?;
     Ok(S_OK)
