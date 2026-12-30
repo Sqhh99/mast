@@ -882,7 +882,8 @@ pub fn stopped<S: Sys>(s: &S, stop: u64) {
             4 => raise(s, 0xC0000095, 0, &[]),
             5 => raise(s, 0xC000008C, 0, &[]),
             0x2C => raise(s, ASSERTION_FAILURE, 0, &[]),
-            0x2D => raise(s, BREAKPOINT, 0, &[s.t(RAX), s.t(RCX), s.t(RDX)]),
+            // A handler that goes on without a change to the context is behind the instruction, where it would otherwise be asked without end.
+            0x2D => { s.set_t(RIP, pc + 2); raise(s, BREAKPOINT, 0, &[s.t(RAX), s.t(RCX), s.t(RDX)]) }
             _ => raise(s, ACCESS_VIOLATION, 0, &[0, 0xFFFFFFFFFFFFFFFF]),
         },
         13 => {
