@@ -60,6 +60,9 @@ It is then in the list for all games and for each game. No file of Mast's change
 
 Games see an **NVIDIA GeForce RTX 4080**, so they offer DLSS. MetalFX does the work.
 
+**A game without DLSS** can still draw fewer pixels than the screen has. With the app's switch for MetalFX, the picture is enlarged to the screen's size by MetalFX and not by plain
+scaling: choose a lower resolution in the game. Mullion, DXVK and WineMetalGL do it themselves, and `host/upscale.m` does it for D3DMetal.
+
 | | |
 | --- | --- |
 | DLSS with Direct3D 11, Direct3D 12 and Vulkan | ● |

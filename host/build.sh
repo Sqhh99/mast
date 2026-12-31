@@ -72,6 +72,7 @@ compile -Wall -Werror -O2 -I . -c host/calls.c -o build/host/calls.o
 compile -fno-objc-arc -fobjc-exceptions -Wall -Werror -Wno-deprecated-declarations -I . -c host/bridge-ui.m -o build/host/bridge-ui.o
 compile -fno-objc-arc -fobjc-exceptions -Wall -Werror -Wno-deprecated-declarations -I . -c host/remote.m -o build/host/remote.o
 compile -fno-objc-arc -fobjc-exceptions -Wall -Werror -Wno-deprecated-declarations -I . -c host/frame.m -o build/host/frame.o
+compile -fno-objc-arc -fobjc-exceptions -Wall -Werror -Wno-deprecated-declarations -I . -c host/upscale.m -o build/host/upscale.o
 
 # All code of Mast's own is in this library. Only what include/mast.h has and the two programs need can be seen.
 sed -nE 's/^[a-z].*[ *](mast_[a-z_]+)\(.*/_\1/p' include/mast.h | sort -u > build/host/visible

@@ -23,6 +23,7 @@
 #include <servers/bootstrap.h>
 #include "host/bridge.h"
 #include "host/remote.h"
+#include "host/upscale.h"
 
 extern uint64_t mast_bridge_asks(uint64_t what, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
 extern uint64_t mast_bridge_ask(uint64_t thread, uint64_t what, uint64_t a, uint64_t b, uint64_t c, uint64_t d);
@@ -209,17 +210,46 @@ static uint32_t surface_format(MTLPixelFormat format, size_t *bytes) {
 
 @implementation MastLayer {
     MastRemote *remote;     // while its window is in one of another process; with `self` locked
+    // What the engine draws, the pixels that this is shown on, and the size that the layer has: only with mast_upscale_on; with `self` locked.
+    CGSize wanted, covers, has;
+    MastUpscaler *upscaler; // the engine's thread's
 }
-- (void)dealloc { [remote release]; [super dealloc]; }
+- (void)dealloc { [remote release]; [upscaler release]; [super dealloc]; }
+// The size of the layer's own pictures: the screen's, if MetalFX is to make them from smaller ones.
+- (void)size {
+    BOOL larger = !remote && !mast_upscale_failed(upscaler) && covers.width >= wanted.width && covers.height >= wanted.height;
+    CGSize now = larger ? covers : wanted;
+    // The layer isn't asked, as this is the main thread's too, which mustn't wait for one that waits for a drawable.
+    if (now.width != has.width || now.height != has.height) [super setDrawableSize:has = now];
+}
+- (void)setDrawableSize:(CGSize)size {
+    if (!mast_upscale_on()) { [super setDrawableSize:size]; return; }
+    @synchronized (self) { wanted = size; [self size]; }
+}
+- (CGSize)drawableSize {
+    if (!mast_upscale_on()) return [super drawableSize];
+    @synchronized (self) { return wanted; }
+}
+- (void)setCovers:(CGSize)pixels {
+    if (!mast_upscale_on()) return;
+    @synchronized (self) { covers = pixels; if (wanted.width > 0) [self size]; }
+}
 - (MastRemote *)remote { @synchronized (self) { return [[remote retain] autorelease]; } }
 - (void)setRemote:(MastRemote *)to {
     @synchronized (self) { [to retain]; [remote release]; remote = to; }
     // Its frames are read then.
     if (to) [super setFramebufferOnly:NO];
+    if (mast_upscale_on()) @synchronized (self) { if (wanted.width > 0) [self size]; }
 }
-- (void)setFramebufferOnly:(BOOL)only { [super setFramebufferOnly:only && ![self remote]]; }
+- (void)setFramebufferOnly:(BOOL)only { [super setFramebufferOnly:only && ![self remote] && !mast_upscale_on()]; }
 - (id<CAMetalDrawable>)nextDrawable {
     id<CAMetalDrawable> d = [super nextDrawable];
+    if (d && mast_upscale_on()) {
+        CGSize size;
+        BOOL failed = mast_upscale_failed(upscaler);
+        @synchronized (self) { size = wanted; if (failed) [self size]; }
+        if (!failed) mast_upscale_begin(&upscaler, d, [self device], size);
+    }
     if (d && [self remote]) [d addPresentedHandler:^(id<MTLDrawable> shown) { [self send:(id<CAMetalDrawable>)shown]; }];
     return d;
 }
