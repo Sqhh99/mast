@@ -109,6 +109,7 @@ Ok.
 regsvr=3
 regsvr=0
 regsvr=0
+regsvr=0
 rundll=0
 --- dxdiag
 dxdiag=0

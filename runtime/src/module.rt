@@ -774,9 +774,11 @@ fn of_mod<S: Sys>(s: &S, wanted: Wide) -> bool {
     if crate::bridge::has(s, wanted, 0).2 { return false; }
     let exe = full_path(nth(s, 0));
     let place = join(s, exe.first(exe.after_last(92)), wanted);
+    let Ok(spot) = path::resolve(s, place) else { return false; };
+    // The programs of Windows, such as regsvr32, have Windows' own DLLs beside them, where those of the engines show too.
+    if file::of_system(s, spot.drive, spot.path) { return false; }
     let mut wrong = None;
     if !fits(s, place, &mut wrong) { return false; }
-    let Ok(spot) = path::resolve(s, place) else { return false; };
     let Ok(found) = file::find(s, spot.drive, spot.path) else { return false; };
     if found.root == s.p(ROOT_SYSTEM) { return false; }
     let Ok(file) = s.open(found.root, found.path, O_READ) else { return false; };

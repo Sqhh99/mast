@@ -42,6 +42,7 @@ width() {
   ( cd "$d" && $kind-w64-mingw32-windres admin.rc admin.o ) || return 1
   $kind-w64-mingw32-gcc -O1 -Wall -static "$here/program.c" "$d/admin.o" -o "$d/admin.exe" -ladvapi32 -lcrypt32 -lsetupapi -lole32 -luuid || return 1
   $kind-w64-mingw32-gcc -shared -O1 -Wall "$here/installed.c" -o "$d/installed.dll" || return 1
+  $kind-w64-mingw32-gcc -shared -O1 -Wall -Wl,--kill-at "$here/sounds.c" -o "$d/sounds.dll" -ldsound || return 1
   export MAST_CONTAINERS="$d/containers" MAST_BUNDLES="$d/bundles" MAST_ALERT_LOG="$d/alerts.log"
   cd "$d"
   one() { timeout 60 "$mast" run "$@" 2>> "$d/errors.txt" < /dev/null | tr -d '\r'; }
