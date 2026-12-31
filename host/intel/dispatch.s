@@ -41,6 +41,29 @@
     mov r15, [rbx + R15]
 .endm
 
+// How real numbers are rounded, and whether tiny ones count as 0, is in MXCSR, which Rosetta keeps in the processor's FPCR. A write to that waits
+// until all that the thread has begun is done, which in a game's thread that records its drawing took a tenth of its time, twice in each call.
+// So it is written only if it changes something. Bits 7 to 12 do nothing under Rosetta, and what it gives for them isn't compared.
+//
+// The Mac's mode, before Mast's own code runs: to the nearest, and tiny numbers are numbers.
+.macro mode_of_mac
+    stmxcsr [rsp - 8]
+    test dword ptr [rsp - 8], 0xE040
+    jz 9f
+    ldmxcsr [rip + Lmxcsr]
+9:
+.endm
+// The program's, with what its own calculations have raised and nothing of the Mac's. Changes eax.
+.macro mode_of_program
+    stmxcsr [rsp - 8]
+    mov eax, [rsp - 8]
+    xor eax, [rbx + CPU_MXCSR]
+    test eax, 0xE07F
+    jz 9f
+    ldmxcsr [rbx + CPU_MXCSR]
+9:
+.endm
+
 // mast_run_guest(thread): runs the guest from its registers on until the function that they enter returns, which is a call of
 // number 0. The stub with that call is the return address.
 .globl _mast_run_guest
@@ -120,7 +143,7 @@ Lentering:
     cmp qword ptr [rbx + THREAD_HOW], HOW_WHOLE
     je Lwhole
     fldcw [rbx + CPU_X87_CONTROL]
-    ldmxcsr [rbx + CPU_MXCSR]
+    mode_of_program
 .irp n, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
     movups xmm\n, [rbx + XMM0 + 16 * \n]
 .endr
@@ -250,8 +273,19 @@ _mast_intel_entry:
     or eax, ecx
     mov [rbx + CPU_MXCSR], rax
     fnstcw [rbx + CPU_X87_CONTROL]
-    ldmxcsr [rip + Lmxcsr]
     fldcw [rip + Lcontrol]
+    // A function of a bridge's, whose number has bit 30 and not 31, runs in the program's mode, as Direct3D does on Windows, unless that rounds
+    // otherwise. If it takes the long way after all, Llocked has the Mac's.
+    test eax, 0xE040
+    jz 2f
+    test eax, 0x6000
+    jnz 1f
+    mov ecx, [rbx + RAX]
+    shr ecx, 30
+    cmp ecx, 1
+    je 2f
+1:  ldmxcsr [rip + Lmxcsr]
+2:
     mov qword ptr [rbx + CPU_X87_TAGS], 0
     mov qword ptr [rbx + THREAD_HOW], HOW_CALLED
     cmp qword ptr [rbx + I_STEP], 0
@@ -485,6 +519,7 @@ Lheap:
     mov qword ptr [rbx + THREAD_IN_GUEST], 0
     jmp _mast_returned
 Llocked:
+    mode_of_mac
     // 2: it runs no guest code while it waits for the lock, see host/dispatch.s.
     mov qword ptr [rbx + THREAD_IN_GUEST], 2
     call _mast_runtime_lock

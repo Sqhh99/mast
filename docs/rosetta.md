@@ -188,6 +188,11 @@ In nanoseconds, the best of seven rounds, on an M6 with macOS 27.4, with other w
 | `HeapAlloc` and `HeapFree` | 6 | 8 | 28 | 12 | 45 |
 | `GetLastError` | 1.3 | 1.6 | 5.3 | 1.3 | 2.6 |
 
+**The mode of real numbers changes only if it has to.** MXCSR is the processor's FPCR under Rosetta, and a write to that waits until all that the thread has begun
+is done. So Mast writes it only when the program's differs from the Mac's, and a function of a bridge's runs in the program's, as Direct3D does on Windows, unless the
+program rounds in another way than to the nearest. In a loop that multiplies a matrix and calls Direct3D 12, with tiny numbers as 0, a call takes 42 ns
+and not 76. `tests/intel/mode.c`.
+
 What stays in the program's own code is faster than in the main build, and what crosses is slower. `VirtualProtect` changes the Mac's pages here.
 
 ## Tests
