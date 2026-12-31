@@ -86,7 +86,7 @@ for its own switches, and lets a person add others to a game:
 | Metal HUD, and what it shows | `MTL_HUD_ENABLED`, `MTL_HUD_ELEMENTS` |
 | Vulkan ray tracing | `MVK_CONFIG_ENABLE_EXPERIMENTAL_RAY_TRACING` |
 | Frame limit | `MULLION_CONFIG` with `d3d11.` and `d3d12.preferredMaxFrameRate`, `DXVK_CONFIG` with `dxvk.maxFrameRate`, `VKD3D_FRAME_RATE`, `WINEMETALGL_MAX_FRAME_RATE` |
-| MetalFX | `MULLION_METALFX_SPATIAL_SWAPCHAIN`, `MULLION_CONFIG` with `d3d11.metalSpatialUpscaleFactor`, `DXVK_CONFIG` with `d3d11.metalSpatialUpscale`, `VKD3D_METALFX_SPATIAL`, `WINEMETALGL_METALFX` |
+| MetalFX | `MULLION_METALFX_SPATIAL_SWAPCHAIN`, `MULLION_CONFIG` with `d3d11.metalSpatialUpscaleFactor`, `DXVK_CONFIG` with `d3d11.metalSpatialUpscale`, `VKD3D_METALFX_SPATIAL`, `WINEMETALGL_METALFX`. The first of them also counts for D3DMetal, which has no variable of its own: `host/upscale.m` |
 | Metal Reflex | `METALSHARP_REFLEX` |
 | Memory saver, keep memory ready | `MULLION_LOSSY_TEXTURES`, `MULLION_RESIDENCY_HEARTBEAT` |
 | VR, while a headset is on | `MULLION_METALVR` |

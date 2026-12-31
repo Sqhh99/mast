@@ -6,5 +6,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 @interface MastLayer : CAMetalLayer
+// How many of the screen's pixels it covers, for host/upscale.m.
+- (void)setCovers:(CGSize)pixels;
 @end
 void mast_remote_draw(uint64_t hwnd, MastLayer *layer, int on);

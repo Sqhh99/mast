@@ -17,6 +17,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "host/upscale.h"
+
 #define MOST 32
 static struct { CAMetalLayer *layer; id<CAMetalDrawable> last; } held[MOST];
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -153,7 +155,8 @@ void mast_script_frames(const char *prefix) {
             usleep(100000);
             char path[1024];
             snprintf(path, sizeof path, "%s-%d-%d.png", prefix, getpid(), i);
-            fprintf(stderr, "mast: frame %d-%d %lux%lu%s\n", getpid(), i, (unsigned long)[[d texture] width], (unsigned long)[[d texture] height], write_texture([d texture], path) ? "" : ", which can't be written");
+            id<MTLTexture> t = mast_upscale_shown(d);
+            fprintf(stderr, "mast: frame %d-%d %lux%lu%s\n", getpid(), i, (unsigned long)[t width], (unsigned long)[t height], write_texture(t, path) ? "" : ", which can't be written");
             [d release];
         }
     }

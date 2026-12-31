@@ -104,6 +104,7 @@ static void put(CAMetalLayer *layer, uint64_t slot, int64_t x, int64_t y, int64_
         [host release];
     } else if ([host superview] != view) { [host retain]; [host removeFromSuperview]; [view addSubview:host]; [host release]; }
     fit(host, view, slot, x, y, w, h, visible);
+    [(MastLayer *)layer setCovers:[host convertRectToBacking:[host bounds]].size];
     [CATransaction commit];
 }
 // The same for a page, which has the mouse and the keyboard while it is there. The keyboard goes back to the window's view after it.
