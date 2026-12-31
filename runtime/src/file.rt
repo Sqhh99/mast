@@ -196,6 +196,8 @@ fn in_system<S: Sys>(s: &S, path: u64) -> (u64, u64, bool) {
     let (kind, name) = right_in(path, b"windows/system32");
     (kind, name, kind != 0)
 }
+/// Whether a file is right in the system's folder.
+pub fn of_system<S: Sys>(s: &S, drive: u64, path: u64) -> bool { drive == 67 && in_system(s, path).0 == 2 }
 fn right_in(path: u64, folder: &[u8]) -> (u64, u64) {
     for i in 0..folder.len() { if text::lower(peek8(path + i as u64)) != folder[i] as u64 { return (0, 0); } }
     let rest = path + folder.len() as u64;

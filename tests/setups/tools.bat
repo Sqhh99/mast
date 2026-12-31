@@ -66,6 +66,8 @@ regsvr32 /s C:\Windows\System32\quartz.dll
 echo regsvr=%errorlevel%
 regsvr32 /s C:\Windows\SysWOW64\ole32.dll
 echo regsvr=%errorlevel%
+regsvr32 /s sounds.dll
+echo regsvr=%errorlevel%
 rundll32 user32.dll,MessageBeep
 echo rundll=%errorlevel%
 echo --- dxdiag
