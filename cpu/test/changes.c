@@ -293,6 +293,31 @@ static int patches(const uint64_t *like, uint8_t *part, double most) {
     return wrong;
 }
 
+// A page of short functions, each run just once. The last is then changed and run often enough to translate.
+static int once(uint64_t *state) {
+    const uint64_t before = x86_cache(6);
+    int wrong = 0;
+    for (int i = 0; i < 128; i++) {
+        const uint64_t at = MADE + 0x100 + i * 16;
+        // mov eax, i; int3
+        memcpy((void *)at, (uint8_t[]){0xB8, i, 0, 0, 0, 0xCC}, 6);
+        state[CPU_RIP / 8] = at;
+        if (run(state) != STOP_BREAKPOINT || state[0] != (uint64_t)i) wrong++;
+    }
+    const uint64_t made = x86_cache(6) - before;
+    const uint64_t last = MADE + 0x100 + 127 * 16;
+    *(uint8_t *)(last + 1) = 42;
+    x86_forget(state, last + 1, 1);
+    for (int i = 0; i < 16; i++) {
+        state[CPU_RIP / 8] = last;
+        if (run(state) != STOP_BREAKPOINT || state[0] != 42) wrong++;
+    }
+    const uint64_t again = x86_cache(6) - before - made;
+    printf("changes: 128 functions run once, %llu blocks, then one run again, %llu more, %d wrong\n", made, again, wrong);
+    x86_forget(state, MADE, 0x1000);
+    return wrong || made > 4 || !again || again > 4;
+}
+
 int main(int argc, char **argv) {
     static uint64_t pages[0x8000];
     static uint8_t part[0x100000];
@@ -330,6 +355,8 @@ int main(int argc, char **argv) {
     state[CPU_PAGES / 8] = (uint64_t)pages;
     state[CPU_OPCODES / 8] = (uint64_t)x86_opcodes;
     state[CPU_FORMS / 8] = (uint64_t)x86_forms;
+    int wrong = once(state);
+    state[CPU_RIP / 8] = CODE;
     struct timespec a, b;
     clock_gettime(CLOCK_MONOTONIC, &a);
     uint64_t stop = run(state);
@@ -338,7 +365,7 @@ int main(int argc, char **argv) {
     for (long i = 0; i < rounds; i++) want += 1000 + (uint64_t)i;
     double ms = (b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) / 1e6;
     printf("changes: %ld rounds, sum %llu (%llu wanted), stop %llu, %.1f ms\n", rounds, state[8], want, stop, ms);
-    int wrong = !(state[8] == want && stop == STOP_BREAKPOINT);
+    wrong |= !(state[8] == want && stop == STOP_BREAKPOINT);
 
     // A function that writes the instruction after its call, as programs that unpack themselves have: the return has to find
     // the new one, though what follows a call is in the block of the call. Called by its address and through a register.

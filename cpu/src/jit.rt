@@ -28,7 +28,7 @@ use core::operations::{compare_exchange, copy_nonoverlapping, load, store};
 use crate::emit::*;
 use crate::host;
 use crate::decode::{Insn, MEMO_SIZE, decode_any, point};
-use crate::memory::{EXECUTE, GUARD, allowed, peek};
+use crate::memory::{EXECUTE, GUARD, WRITE, allowed, peek};
 use crate::state::{Cpu, FAULT_AT, PAGES, RIP, Stop};
 use crate::translate::{self, PAST_SAFEPOINT, CHECK_KINDS, WIDE_KINDS, EXIT_BRANCH, EXIT_CALL, EXIT_CALL_ONWARD, EXIT_INDIRECT, EXIT_INTERPRET, EXIT_ONWARD, EXIT_RETURN, EXIT_SAFEPOINT, EXIT_FIRST, EXIT_AGAIN, EXIT_TAKEN, EXIT_TAKEN_ONWARD, EXIT_STOP, LAST_EXIT, T, exit_slot};
 
@@ -147,7 +147,9 @@ const SEEN_BYTES: u64 = 1056;
 /// Of pages that have code and data that is written, see `written`; and how many times a block was put in the lists.
 const CALM: u64 = 1064;
 const ENLISTED: u64 = 1072;
-const RECORD: u64 = 1080;
+const TRIED: u64 = 1080;
+const TRIED_PLACES: u64 = 1 << 12;
+const RECORD: u64 = TRIED + TRIED_PLACES * 8;
 const KNOWN_PLACES: u64 = 1 << 14;
 const KNOWN_RECORDS: u64 = 1 << 15;
 /// Of a record: the instruction's address, the 16 bytes there, and the instruction.
@@ -611,7 +613,17 @@ fn enlist(r: u64, rip: u64, code: u64) {
     else if get(r.wrapping_add(WANT)) == 0 { more(r, HERES); insert(r, rip, code, new_node(r)); }
 }
 
-/// The code of the guest's address: translated now if it wasn't. The lock is not held while a block is translated, so
+// A program can write instructions, run them once and write the next ones beside them.
+// A block there costs both the translation and a stop for each write to the page.
+// On a writable page with no blocks yet, interpret first. For one that already
+// has a block the writes stop anyway. Threads may overwrite each other's hints:
+// a match only asks to translate the bytes as they are now.
+fn try_first(has: u64) -> bool { has & (WRITE | EXECUTE | GUARD | translate::CODE) == WRITE | EXECUTE }
+fn tried(r: u64, rip: u64) -> u64 {
+    r.wrapping_add(TRIED).wrapping_add(((rip ^ (rip >> 12)) & (TRIED_PLACES - 1)) << 3)
+}
+
+/// The code of the guest's address, or HERE for the interpreter. The lock is not held while a block is translated, so
 /// that threads needn't wait for each other: into memory of this thread's own, from where it is put in the cache if
 /// nothing was dropped meanwhile. If something was, what it was made of may have changed, and it is made again with
 /// the lock.
@@ -620,6 +632,11 @@ pub fn find(cpu: Cpu, r: u64, rip: u64) -> u64 {
     if rip < 0x10000 { return get(r.wrapping_add(HERE)); }
     let code = lookup(r, rip);
     if code != 0 { return code; }
+    if try_first(allowed(cpu.get(PAGES), rip)) {
+        let place = tried(r, rip);
+        if get(place) != rip { return get(r.wrapping_add(HERE)); }
+        set(place, 0);
+    }
     host::lock();
     let mut code = lookup(r, rip);
     if code != 0 { host::unlock(); return code; }
@@ -812,7 +829,10 @@ fn put_in(cpu: Cpu, r: u64, bench: u64, end: u64, rip: u64, stop: u64, inner: u6
 pub fn known(cpu: Cpu, r: u64, insn: &mut Insn) -> Stop {
     let rip = cpu.get(RIP);
     let table = get(r.wrapping_add(KNOWN));
-    let whole = rip & 0xFFF <= 0xFF0 && allowed(cpu.get(PAGES), rip) & (EXECUTE | GUARD) == EXECUTE;
+    let has = allowed(cpu.get(PAGES), rip);
+    let first = try_first(has);
+    if first { set(tried(r, rip), rip); }
+    let whole = !first && rip & 0xFFF <= 0xFF0 && has & (EXECUTE | GUARD) == EXECUTE;
     if table == 0 || !whole {
         match decode_any(cpu, rip) { Ok(it) => { *insn = it; } Err(stop) => return stop }
         return 0;
