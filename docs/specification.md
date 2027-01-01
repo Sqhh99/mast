@@ -929,6 +929,13 @@ another process's window, looks at its picture, and clicks and types in it.
 > process's window; HDR brightness, full screen and the occluded state for a swap chain in another process's window, whose scale
 > is taken as 2; shared input state after AttachThreadInput.
 
+### Which program is in front
+
+A program that isn't in front comes there as it shows a window, as it always did, and with `SetForegroundWindow`. A notice doesn't bring it
+there, which is a window with both `WS_EX_TOPMOST` and `WS_EX_TOOLWINDOW`: neither `ShowWindow` nor `SetFocus` in it does. Windows lets no
+program behind another one take the front, and Steam counts on that with its notifications, which took the keyboard from the game. A
+window with `WS_EX_NOACTIVATE` is never active as it is shown, and doesn't bring its program to the front either (`tests/gui/notice.c`).
+
 ### Hooks and what programs watch
 
 - `SetWindowsHookEx` for a thread or all of them: messages sent, answered, taken from the queue and passed to dialogs and menus, the

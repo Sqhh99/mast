@@ -150,6 +150,13 @@ for c in x86_64 i686; do
     "click 50 60" "until $t.txt hover 50 60" "out" "until $t.txt leave, tracked 0" "rclick 70 80" "until $t.txt menu 70 80" "power 4" "until $t.txt power 4" "power 0x12" "until $t.txt power 7" "key escape" > "$t.script"
   MAST_INPUT_SCRIPT="$t.script" MAST_CONTAINERS="$PWD/$out/containers" timeout 120 "$mast" run "$out/program/person-$c.exe" > "$t.txt" 2> /dev/null || { echo "FAIL: a person and a window, $c: $(tail -3 "$t.txt")"; code=$((code + 1)); }
 done
+# What a program shows from behind another one doesn't bring it to the front.
+for c in x86_64 i686; do
+  t="$PWD/$out/notice-$c"
+  $c-w64-mingw32-gcc -O1 -Wall "$here/notice.c" -o "$out/program/notice-$c.exe"
+  printf '%s\n' "window Notice main" "until $t.txt main" "away" "until $t.txt ^click" "window Notice two" "click 50 30" "until $t.txt clicked" "away" > "$t.script"
+  MAST_INPUT_SCRIPT="$t.script" MAST_CONTAINERS="$PWD/$out/containers" timeout 120 "$mast" run "$out/program/notice-$c.exe" > "$t.txt" 2> /dev/null || { echo "FAIL: a notice from behind, $c: $(grep notice.c "$t.txt")"; code=$((code + 1)); }
+done
 tray 64 x86_64-w64-mingw32-gcc || code=$((code + 1))
 tray 32 i686-w64-mingw32-gcc || code=$((code + 1))
 # What programs register to open and what the shell makes of files, in a container of its own for each width.
