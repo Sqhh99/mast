@@ -2216,8 +2216,18 @@ fn tell_state<S: Sys>(s: &S, w: u64, from_host: bool) -> Result<(), Fault> {
 fn save_normal(w: u64) {
     for f in [W_X, W_Y, W_W, W_H].iter() { poke(w + *f + (W_NORMAL_X - W_X), peek(w + *f)); }
 }
+/// A notice that a program shows from behind another one: above all windows, and with no button in the taskbar. It is seen, but the program
+/// doesn't come to the front with it, nor as it gives it the focus: on Windows one that isn't in front can't take that from the one that is,
+/// and Steam counts on it, which takes WS_EX_NOACTIVATE from its notifications and then shows them with SW_SHOW. One that asks for the front
+/// with SetForegroundWindow, as for the menu of its icon in the notification area, gets it.
+fn notice_from_behind<S: Sys>(s: &S, w: u64) -> bool {
+    let both = WS_EX_TOPMOST | WS_EX_TOOLWINDOW;
+    peek(w + W_EXSTYLE) & both == both && peek(screen(s) + S_ACTIVE_APP) == 0
+}
+/// Whether a window that is shown leaves the one in front where it is, whatever the call says.
+fn shown_quietly<S: Sys>(s: &S, w: u64) -> bool { peek(w + W_EXSTYLE) & WS_EX_NOACTIVATE != 0 || notice_from_behind(s, w) }
 fn activate_shown<S: Sys>(s: &S, w: u64) -> Result<(), Fault> {
-    if peek(w + W_EXSTYLE) & WS_EX_NOACTIVATE != 0 || peek(w + W_FLAGS) & F_MESSAGE_ONLY != 0 { return Ok(()); }
+    if shown_quietly(s, w) || peek(w + W_FLAGS) & F_MESSAGE_ONLY != 0 { return Ok(()); }
     set_active(s, w)?;
     Ok(())
 }
@@ -2294,7 +2304,7 @@ pub fn set_pos<S: Sys>(s: &S, w: u64, after: u64, x: i64, y: i64, cx: i64, cy: i
             crate::display::cover_first(s, w);
             if moved || sized { s.ui(UI_WINDOW_FRAME, slot, pack32(x, y + t), pack32(cx, most_i(cy - t, 1)), 0, 0, 0); }
             if visible && !was_visible {
-                s.ui(UI_WINDOW_SHOW, slot, if flags & SWP_NOACTIVATE != 0 { 2 } else { 1 }, 0, 0, 0, 0);
+                s.ui(UI_WINDOW_SHOW, slot, if flags & SWP_NOACTIVATE != 0 || shown_quietly(s, w) { 2 } else { 1 }, 0, 0, 0, 0);
                 poke(w + W_FLAGS, peek(w + W_FLAGS) | F_SHOWN);
             }
             if !visible && was_visible { s.ui(UI_WINDOW_SHOW, slot, 0, 0, 0, 0, 0); }
@@ -3040,7 +3050,7 @@ pub fn set_focus<S: Sys>(s: &S, w: u64) -> Answer {
         if peek(w + W_STYLE) & WS_DISABLED != 0 { return Ok(0); }
         let top = top_of(s, w);
         // In a window of another process's, that one is active there.
-        if s.p(ACTIVE) != top && !crate::foreign::is(top) { set_active(s, top)?; }
+        if s.p(ACTIVE) != top && !crate::foreign::is(top) && !notice_from_behind(s, top) { set_active(s, top)?; }
         if s.p(FOCUS) == w { return Ok(handle(old)); }
     }
     let old = s.p(FOCUS);
