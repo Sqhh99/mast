@@ -817,6 +817,8 @@ the value a setting has now; later changes aren't told. `tests/gui/dock.c`.
 | The pointer, when the game hides it | It stays parked in the middle and its way is counted, so it can't leave for a second display |
 | The pointer, when it is seen in full screen | The Mac itself confines it to the window |
 | Another resolution, chosen in the game | Letting go of the screen for a moment isn't leaving it: the window stays in full screen |
+| Another program in front of a game in full screen | The window stays in its space with its last picture, though most games give the screen back and minimize it then. DARK SOULS III was white there |
+| Spotlight or a question of the Mac's over a game in full screen | The game doesn't hear of it, and only the keys that are held are let go: nobody has gone to another program |
 | A window without a border, as wide as the screen | Fills the display, without the menu bar and the Dock |
 | The first `WM_SIZE` of an overlapped window | Comes as it is shown, not as it is made. CONTROL Resonant's first dialog lays itself out by it |
 | Locks without a rival | No system call. With one, a thread looks 128 times before it sleeps |

@@ -1132,6 +1132,14 @@ static BOOL open_logged(const char *what, uint64_t how) {
 }
 extern char mast_own_container[];
 static int last_key = -1;              // the slot whose window had the keys last
+static uint64_t lent, lent_told;       // the window that lent them to a panel of the Mac's, and whether the keyboard knows, see windowDidResignKey
+// They are back, or are the window's `to` now, or another program's with 0. If they aren't with the window that lent them, it hears that it isn't active.
+static void lent_until(uint64_t to) {
+    uint64_t was = lent, told = lent_told;
+    lent = lent_told = 0;
+    if (told && to) keys_elsewhere(YES, ([NSEvent modifierFlags] & NSEventModifierFlagCapsLock) != 0);
+    if (was && was != to && slot_with(was)) to_runtime(EV_ACTIVATE, was, 0, 0, 0, 0);
+}
 @implementation MastDelegate
 // The folder with what this program and those that share its container installed and wrote: their C: drive.
 - (void)showFiles:(id)sender {
@@ -1143,6 +1151,7 @@ static int last_key = -1;              // the slot whose window had the keys las
     hold_pointer(); tell_front(); }
 - (void)applicationDidResignActive:(NSNotification *)n { mast_log_display("another program is in front"); hold_pointer(); mast_dock_front(0);
     // The key window has heard already that it isn't active, see windowDidResignKey.
+    lent_until(0);
     if (!scripted && last_key >= 0 && slots[last_key].used) to_runtime(EV_ACTIVATE, slots[last_key].id, 2, 0, 0, 0);
     if (!scripted) keys_elsewhere(NO, 2);
 }
@@ -1230,11 +1239,24 @@ static int slot_of(NSWindow *w) { for (int i = 0; i < SLOTS; i++) if (slots[i].u
     hold_pointer();
     int i = slot_of([n object]);
     if (i < 0) return;
+    lent_until(slots[i].id);
     last_key = i;
     in_front_again(i);
     to_runtime(EV_ACTIVATE, slots[i].id, 1, 0, 0, 0);
 }
-- (void)windowDidResignKey:(NSNotification *)n { if (scripted) return; hold_pointer(); int i = slot_of([n object]); if (i >= 0) to_runtime(EV_ACTIVATE, slots[i].id, 0, 0, 0, 0); }
+// Spotlight, the Mac's questions and other panels take the keys while the program stays in front. A game that fills the screen doesn't hear of it: it
+// would give the screen back and minimize its window, with nobody having gone anywhere. The keys that are held are let go, unless another window of
+// the program has them at once.
+- (void)windowDidResignKey:(NSNotification *)n {
+    if (scripted) return;
+    hold_pointer();
+    int i = slot_of([n object]);
+    if (i < 0) return;
+    uint64_t id = slots[i].id;
+    if (!slots[i].full || ![NSApp isActive] || asker) { to_runtime(EV_ACTIVATE, id, 0, 0, 0, 0); return; }
+    lent = id;
+    dispatch_async(dispatch_get_main_queue(), ^{ if (lent == id && !lent_told) { lent_told = 1; keys_elsewhere(NO, 2); } });
+}
 // The program hears only of what the person did: of its own it knows, and may have changed its mind since.
 - (void)windowDidMiniaturize:(NSNotification *)n {
     int i = slot_of([n object]);
@@ -2224,6 +2246,9 @@ static void animate_cursor(NSArray *all, double *times, NSUInteger at, uint64_t 
 NSWindow *mast_ui_window_of(uint64_t slot) { return slot && slot <= SLOTS && slots[slot - 1].used ? slots[slot - 1].window : nil; }
 // How a bridge's layer lies in the window: where, and how large a point of the program's is.
 void mast_ui_fit(uint64_t slot, double *scale, double *x, double *y) { *scale = 1; *x = *y = 0; if (slot && slot <= SLOTS && slots[slot - 1].used) fit_of((int)slot - 1, scale, x, y); }
+// Whether the window is on the screen though its program minimized it: one in the Mac's full screen stays there until the person comes back, and
+// so does the picture that an engine made. The window's own surface would be seen without it, which is white in most games.
+int mast_ui_stays(uint64_t slot) { return slot && slot <= SLOTS && slots[slot - 1].used && slots[slot - 1].full && (slots[slot - 1].low || slots[slot - 1].dropped); }
 int mast_ui_is_full(uint64_t slot) { return slot && slot <= SLOTS && slots[slot - 1].used && slots[slot - 1].full_width != 0; }
 NSView *mast_ui_view_of(uint64_t slot) { return slot && slot <= SLOTS && slots[slot - 1].used ? slots[slot - 1].view : nil; }
 
@@ -2496,8 +2521,9 @@ uint64_t mast_ui(uint64_t what, uint64_t a, uint64_t b, uint64_t c, uint64_t d, 
                 s->dropped = 1;
                 return;
             }
+            BOOL stayed = s->dropped;
             s->dropped = 0;
-            if (s->full_width == w && s->full_height == h) return;
+            if (s->full_width == w && s->full_height == h) { if (stayed) mast_bridge_place_layers((uint64_t)i + 1); return; }
             if (!s->full_width) s->left = 0;
             mast_log_display(w ? "window %d fills the screen, %lld x %lld" : "window %d doesn't fill the screen any more", i + 1, w, h);
             BOOL was_left = s->left && w == 0;
