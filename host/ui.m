@@ -86,6 +86,7 @@ typedef struct {
     // after it, on the program's screen.
     int64_t full_width, full_height;
     int dropped;                    // it let go of the screen while another program was in front, see `let_go`
+    int hidden;                     // the program hid it, see windowDidExitFullScreen
     int64_t x, y, width, height;
     int full, moving, leaving, left, low;   // it is so; the Mac is changing it, for the program out of it; the person left it; the program minimized it
     int small, shrinks;             // the program wants it in the Dock; the Mac is putting it there because of that, see `shrink`
@@ -1214,6 +1215,9 @@ static int slot_of(NSWindow *w) { for (int i = 0; i < SLOTS; i++) if (slots[i].u
     s->leaving = 0;
     s->moving = 0; s->full = 0;
     if (!s->full_width) put_back(i);
+    // The Mac shows a window that leaves full screen, also one that the program has hidden. ELDEN RING hides its own first as it ends, and destroys it
+    // 11 seconds later: it lay over the desktop for so long, with nothing in it.
+    if (s->hidden) [s->window orderOut:nil];
     lay_out(i);
     full_step(i);
 }
@@ -2247,8 +2251,9 @@ NSWindow *mast_ui_window_of(uint64_t slot) { return slot && slot <= SLOTS && slo
 // How a bridge's layer lies in the window: where, and how large a point of the program's is.
 void mast_ui_fit(uint64_t slot, double *scale, double *x, double *y) { *scale = 1; *x = *y = 0; if (slot && slot <= SLOTS && slots[slot - 1].used) fit_of((int)slot - 1, scale, x, y); }
 // Whether the window is on the screen though its program minimized it: one in the Mac's full screen stays there until the person comes back, and
-// so does the picture that an engine made. The window's own surface would be seen without it, which is white in most games.
-int mast_ui_stays(uint64_t slot) { return slot && slot <= SLOTS && slots[slot - 1].used && slots[slot - 1].full && (slots[slot - 1].low || slots[slot - 1].dropped); }
+// so does the picture that an engine made. The window's own surface would be seen without it, which is white in most games. One that the program
+// hid is seen for the moment that the Mac takes to leave full screen.
+int mast_ui_stays(uint64_t slot) { return slot && slot <= SLOTS && slots[slot - 1].used && slots[slot - 1].full && (slots[slot - 1].low || slots[slot - 1].dropped || slots[slot - 1].hidden); }
 int mast_ui_is_full(uint64_t slot) { return slot && slot <= SLOTS && slots[slot - 1].used && slots[slot - 1].full_width != 0; }
 NSView *mast_ui_view_of(uint64_t slot) { return slot && slot <= SLOTS && slots[slot - 1].used ? slots[slot - 1].view : nil; }
 
@@ -2422,6 +2427,7 @@ uint64_t mast_ui(uint64_t what, uint64_t a, uint64_t b, uint64_t c, uint64_t d, 
             uint64_t kind = slots[i].flags;
             if (how != 0 && how != 3 && !(kind & (W_TOOL | W_QUIET)) && (!(kind & W_POPUP) || how != 2)) { slots[i].docked = YES; enter_dock(); }
             if (how == 0) { slots[i].docked = NO; window_gone(); }
+            slots[i].hidden = how == 0;
             switch (how) {
             case 0: slots[i].small = 0; let_go(i); [w orderOut:nil]; script_key_gone(i); break;
             case 1: take_key(i); full_step(i); break;
