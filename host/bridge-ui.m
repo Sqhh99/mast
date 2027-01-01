@@ -26,6 +26,7 @@ extern NSWindow *mast_ui_window_of(uint64_t slot);
 extern NSView *mast_ui_view_of(uint64_t slot);
 extern void mast_ui_fit(uint64_t slot, double *scale, double *x, double *y);
 extern int mast_ui_is_full(uint64_t slot);
+extern int mast_ui_stays(uint64_t slot);
 extern void mast_ui_work(void (^work)(void));
 extern void mast_ui_serve(void);
 extern int mast_script_watches;             // host/frame.m: a script takes pictures, also of what nobody can see now
@@ -94,6 +95,7 @@ static void put(CAMetalLayer *layer, uint64_t slot, int64_t x, int64_t y, int64_
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     MastLayerView *host = host_of(layer);
+    BOOL there = host && ![host isHidden];
     if (!host) {
         host = [[MastLayerView alloc] initWithFrame:NSZeroRect];
         // The layer first: the view is then the layer's host, and AppKit leaves what is in it alone.
@@ -103,8 +105,11 @@ static void put(CAMetalLayer *layer, uint64_t slot, int64_t x, int64_t y, int64_
         [view addSubview:host];
         [host release];
     } else if ([host superview] != view) { [host retain]; [host removeFromSuperview]; [view addSubview:host]; [host release]; }
-    fit(host, view, slot, x, y, w, h, visible);
-    [(MastLayer *)layer setCovers:[host convertRectToBacking:[host bounds]].size];
+    // What is seen in one that stays is as it was, in size too: with the screen the program gave back a mode that may have been larger than its window.
+    if (!there || !mast_ui_stays(slot)) {
+        fit(host, view, slot, x, y, w, h, visible);
+        [(MastLayer *)layer setCovers:[host convertRectToBacking:[host bounds]].size];
+    }
     [CATransaction commit];
 }
 // The same for a page, which has the mouse and the keyboard while it is there. The keyboard goes back to the window's view after it.
