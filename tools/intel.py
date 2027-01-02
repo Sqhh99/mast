@@ -23,6 +23,65 @@ CHANGES = [
     ('runtime/src/mac.rt', '        self.table_changed(at, size);\n        // The Mac\'s own rights are for code that nothing translates.\n        if !self.arm() && !self.mixed() { return; }\n        // PROT_READ and PROT_WRITE. What may run is made to when it does.\n', '        // PROT_READ, PROT_WRITE and PROT_EXEC.\n'),
     ('runtime/src/mac.rt', 'else if value & WRITE != 0 { READ_WRITE } else { 1 };', 'else { 1 | if value & WRITE != 0 { 2 } else { 0 } | if value & vm::EXECUTE != 0 { 4 } else { 0 } };'),
     ('runtime/src/vm.rt', 'fn by_table<S: Place>(s: &S) -> bool { !s.arm() && !s.mixed() }', 'fn by_table<S: Place>(_s: &S) -> bool { false }'),
+    # Rosetta keeps a page whose code ran from all writes, until the program itself writes there. What the Mac writes for it, as `read` does, ends
+    # with EFAULT meanwhile, and a socket has lost by then what was read. So that goes to memory of Mast's first.
+    ('runtime/src/mac.rt', 'const FAILED: u64 = 0xFFFFFFFFFFFFFFFF;\n', """const FAILED: u64 = 0xFFFFFFFFFFFFFFFF;
+/// Whether the Mac may be kept from writing to a place: one with a page that the program may both write and run, see docs/rosetta.md.
+fn kept_from(s: &Mac, at: u64, size: u64) -> bool {
+    let (pages, need, mut here) = (s.t(PAGES), WRITE | vm::EXECUTE, at & !0xFFF);
+    // Before the program has memory there are no pages.
+    while pages != 0 && here < at.wrapping_add(size) {
+        if vm::page(pages, here) & need == need { return true; }
+        here += 4096;
+    }
+    false
+}
+/// Memory of Mast's for what the Mac is to write to such a place, or 0 if it can go there itself.
+fn landing(s: &Mac, at: u64, size: u64) -> u64 { if kept_from(s, at, size) { host::malloc(size) } else { 0 } }
+/// Has what came there where the program wants it, if it still may be written, and gives the memory back.
+fn landed(s: &Mac, own: u64, to: u64, r: Done) -> Done {
+    if own == 0 { return r; }
+    let r = match r { Ok(n) => if s.span(to, n, WRITE).is_ok() { copy(to, own, n); r } else { Err(14) }, Err(_) => r };
+    give_back(own);
+    r
+}
+/// recvmsg, with a msghdr: its buffers are 16 bytes each, a place and a size.
+fn receive(s: &Mac, file: u64, m: u64, how: u64) -> Done {
+    let (list, count) = (peek(m + 16), peek32(m + 24));
+    let (mut all, mut runs, mut i) = (0u64, false, 0u64);
+    while i < count {
+        let (at, size) = (peek(list + 16 * i), peek(list + 16 * i + 8));
+        runs = runs || kept_from(s, at, size);
+        all += size;
+        i += 1;
+    }
+    let own = if runs { host::malloc(all + 16) } else { 0 };
+    if own == 0 { return done(host::recvmsg(file, m, how)); }
+    poke(own, own + 16);
+    poke(own + 8, all);
+    poke(m + 16, own);
+    poke32(m + 24, 1);
+    let mut r = done(host::recvmsg(file, m, how));
+    poke(m + 16, list);
+    poke32(m + 24, count);
+    if let Ok(n) = r {
+        let mut from = 0u64;
+        i = 0;
+        while i < count && from < n {
+            let (at, size) = (peek(list + 16 * i), least(peek(list + 16 * i + 8), n - from));
+            if s.span(at, size, WRITE).is_ok() { copy(at, own + 16 + from, size); } else { r = Err(14); }
+            from += size;
+            i += 1;
+        }
+    }
+    give_back(own);
+    r
+}
+"""),
+    ('runtime/src/mac.rt', '        let apart = (offset == None || size >= crate::file::APART) && self.t(LOCKS) != 0;\n', '        let (own, place) = (landing(self, to, size), to);\n        let to = if own != 0 { own } else { to };\n        let apart = (offset == None || size >= crate::file::APART) && self.t(LOCKS) != 0;\n'),
+    ('runtime/src/mac.rt', '        if apart { host::mast_runtime_lock(); }\n        r\n    }\n    fn write(&self,', '        if apart { host::mast_runtime_lock(); }\n        landed(self, own, place, r)\n    }\n    fn write(&self,'),
+    ('runtime/src/mac.rt', '        done(host::recv(file, to, size, 0x82))\n', '        let own = landing(self, to, size);\n        landed(self, own, to, done(host::recv(file, if own != 0 { own } else { to }, size, 0x82)))\n'),
+    ('runtime/src/mac.rt', 'NET_RECEIVE_MESSAGE => done(host::recvmsg(a, b, c)),', 'NET_RECEIVE_MESSAGE => receive(self, a, b, c),'),
     # A bridge writes its stubs without asking.
     ('runtime/src/bridge.rt', 'if s.arm() || s.mixed() { 0x40 } else { 0x20 }', '0x40'),
     # The shared page is read as it is, and the runtime has a view of its own.

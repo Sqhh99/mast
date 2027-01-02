@@ -170,6 +170,14 @@ code: no other instruction that goes there is faster than `IRETQ`. By default, i
 
 `tests/threads/meet.c` has all four.
 
+## Code that is read over code that ran
+
+Once code of a page ran that the program may both write and run, Rosetta keeps the page from being written, to notice when the code changes. It lets a write of
+the program's own through. One that the Mac's kernel makes for it, as `read`, `pread` and `recvmsg` do, ends with `EFAULT`, and a socket has lost by then
+what it had: 0 of 20,000 bytes were left, while a pipe still had all. So trying again doesn't help. Mast looks at the pages first: if one of them
+may be both written and run, what comes goes to memory of its own, and from there to the program. *Persona 5 Royal* reads code
+over its own like that, through a pipe, and stopped 4 seconds after its start. Test: `tests/processes/patched.c`.
+
 `KUSER_SHARED_DATA` has clocks that somebody has to move. A thread does it for a second after the first read, and then the page can't be read
 until the next one asks, by a fault. So a program that sleeps doesn't wake the Mac. `tests/intel/clock.c` looks at it.
 

@@ -81,6 +81,9 @@ if [ $# = 0 ]; then
     case $said in *"streams: 0 wrong"*) echo "pipes without a name, $c: passed";; *) echo "pipes without a name, $c: FAILED: $said"; failed=$((failed + 1));; esac
     $c-w64-mingw32-gcc -O2 -Wall -static tests/processes/native.c -o "$out/native-$c.exe"
     (cd "$out" && "$mast" run "native-$c.exe") || failed=$((failed + 1))
+    # Code that is read over code that ran.
+    $c-w64-mingw32-gcc -O2 -Wall -static tests/processes/patched.c -o "$out/patched-$c.exe" -lws2_32
+    (cd "$out" && timeout 60 "$mast" run "patched-$c.exe") || { echo "code that is read, $c: FAILED"; failed=$((failed + 1)); }
     # Calls that wait for a pipe and are stopped, pipes that don't wait, and wait completion packets.
     $c-w64-mingw32-gcc -O2 -Wall -static tests/processes/stops.c -o "$out/stops-$c.exe"
     (cd "$out" && timeout 120 "$mast" run "stops-$c.exe") || { echo "pipes that stop, $c: FAILED"; failed=$((failed + 1)); }
