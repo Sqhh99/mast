@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // NtCreateNamedPipeFile: pipes with a name, and those without one, whose other end is opened by the handle, as programs built with Rust do for
-// the streams of what they start. And functions by the names of API sets.
+// the streams of what they start, or as Persona 5 Royal does, which reads and writes them with NtReadFile and NtWriteFile alone. And functions
+// by the names of API sets.
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
@@ -11,8 +12,10 @@ static int wrong;
 #define CHECK(x) do { if (!(x)) { wrong++; printf("native.c:%d: %s (error %lu)\n", __LINE__, #x, GetLastError()); } } while (0)
 typedef NTSTATUS(NTAPI *CREATE)(HANDLE *, ULONG, OBJECT_ATTRIBUTES *, IO_STATUS_BLOCK *, ULONG, ULONG, ULONG, ULONG, ULONG, ULONG, ULONG, ULONG, ULONG, LARGE_INTEGER *);
 typedef NTSTATUS(NTAPI *OPEN)(HANDLE *, ULONG, OBJECT_ATTRIBUTES *, IO_STATUS_BLOCK *, ULONG, ULONG);
+typedef NTSTATUS(NTAPI *MOVE)(HANDLE, HANDLE, void *, void *, IO_STATUS_BLOCK *, void *, ULONG, LARGE_INTEGER *, ULONG *);
 static CREATE create;
 static OPEN open_file;
+static MOVE read_file, write_file;
 static LARGE_INTEGER patience = { .QuadPart = -500000 };
 
 static ULONG make(HANDLE *h, HANDLE root, const WCHAR *name, ULONG access, ULONG share, ULONG how, ULONG options, ULONG kind, ULONG most, ULONG *did) {
@@ -35,14 +38,22 @@ static void across(HANDLE from, HANDLE to, const char *text) {
     CHECK(WriteFile(from, text, (DWORD)strlen(text), &n, NULL) && n == strlen(text));
     CHECK(ReadFile(to, b, sizeof b, &n, NULL) && n == strlen(text) && !memcmp(b, text, n));
 }
+// NtReadFile or NtWriteFile on a pipe whose ends wait: how many bytes went, or the status with its top bit set.
+static ULONG move(MOVE how, HANDLE h, void *at, ULONG size) {
+    IO_STATUS_BLOCK io = { .Information = 99 };
+    ULONG s = (ULONG)how(h, NULL, NULL, NULL, &io, at, size, NULL, NULL);
+    return s ? s : (ULONG)io.Information;
+}
 
 int main(int count, char **arguments) {
     if (count > 1) { puts("said by the child"); return 0; }
     HMODULE nt = GetModuleHandleA("ntdll.dll");
     create = (CREATE)GetProcAddress(nt, "NtCreateNamedPipeFile");
     open_file = (OPEN)GetProcAddress(nt, "NtOpenFile");
-    CHECK(create && open_file);
-    if (!create) return 1;
+    read_file = (MOVE)GetProcAddress(nt, "NtReadFile");
+    write_file = (MOVE)GetProcAddress(nt, "NtWriteFile");
+    CHECK(create && open_file && read_file && write_file);
+    if (!create || !open_file || !read_file || !write_file) return 1;
     enum { SYNC = 0x20 };
     HANDLE all = NULL, a = NULL, b = NULL, c = NULL;
     ULONG did;
@@ -105,6 +116,23 @@ int main(int count, char **arguments) {
         if (b) CloseHandle(b);
         b = NULL;
     }
+    // With NT's own calls alone, and without ConnectNamedPipe: the server's first call finds the client that came, be it a read or a write.
+    char got[32] = {0};
+    CHECK(make(&a, all, L"", GENERIC_READ, FILE_SHARE_WRITE, 2, SYNC, 0, 1, NULL) == 0);
+    CHECK(move(read_file, a, got, sizeof got) == 0xC00000B3);
+    CHECK(enter(&b, a, L"", GENERIC_WRITE | FILE_READ_ATTRIBUTES, SYNC | 0x40, 0) == 0);
+    CHECK(move(write_file, b, "first, ", 7) == 7);
+    CHECK(move(write_file, b, "second", 6) == 6);
+    CHECK(move(read_file, a, got, sizeof got) == 13 && !memcmp(got, "first, second", 13));
+    CloseHandle(b);
+    CHECK(move(read_file, a, got, sizeof got) == 0xC000014B);
+    CloseHandle(a);
+    CHECK(make(&a, all, L"", GENERIC_WRITE, FILE_SHARE_READ, 2, SYNC, 0, 1, NULL) == 0);
+    CHECK(move(write_file, a, "nobody", 6) == 0xC00000B3);
+    CHECK(enter(&b, a, L"", GENERIC_READ, SYNC | 0x40, 0) == 0);
+    CHECK(move(write_file, a, "to the client", 13) == 13 && move(read_file, b, got, sizeof got) == 13 && !memcmp(got, "to the client", 13));
+    CloseHandle(a);
+    CloseHandle(b);
     CloseHandle(all);
 
     static const char *const sets[][2] = {

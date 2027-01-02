@@ -698,15 +698,15 @@ pub fn write_file<S: Sys>(s: &S, o: u64, place: u64, size: u64, got: u64, overla
 
 /// NtReadFile on a pipe: PENDING as the error if it was opened for requests that end later and this is one.
 pub fn read_native<S: Sys>(s: &S, o: u64, place: u64, size: u64, io: u64, event: u64, routine: u64, context: u64) -> Result<Result<(u64, bool), u64>, Fault> {
-    if peek(o + P_STATE) & (OVERLAPPED | MAILSLOT | NOWAIT) != OVERLAPPED { return Ok(receive(s, o, place, size)); }
     meet(s, o);
+    if peek(o + P_STATE) & (OVERLAPPED | MAILSLOT | NOWAIT) != OVERLAPPED { return Ok(receive(s, o, place, size)); }
     if let Some(r) = at_once(s, o, place, size) { return Ok(r); }
     Ok(Err(begin(s, o, DO_READ, place, size, Asked { native: true, io, event, routine, context }, 0, 0)?))
 }
 /// NtWriteFile on a pipe that was opened for requests that end later, or None.
 pub fn write_native<S: Sys>(s: &S, o: u64, place: u64, size: u64, io: u64, event: u64, routine: u64, context: u64) -> Result<Option<u64>, Fault> {
-    if peek(o + P_STATE) & (OVERLAPPED | MAILSLOT) != OVERLAPPED { return Ok(None); }
     meet(s, o);
+    if peek(o + P_STATE) & (OVERLAPPED | MAILSLOT) != OVERLAPPED { return Ok(None); }
     write_later(s, o, place, size, Asked { native: true, io, event, routine, context }).map(|r| Some(r))
 }
 
@@ -1000,7 +1000,7 @@ fn connected(o: u64, fd: u64) {
 }
 /// A new instance listens at once: a client that came has it, though the server never called ConnectNamedPipe.
 fn meet<S: Sys>(s: &S, o: u64) {
-    if peek(o + P_STATE) & (SERVER | CONNECTED | ENDED) != SERVER || peek(o + FD) != NONE_FD { return; }
+    if peek(o + P_STATE) & (SERVER | CONNECTED | ENDED | MAILSLOT) != SERVER || peek(o + FD) != NONE_FD { return; }
     let socket = peek(peek(o + P_SERVER) + R_SOCKET);
     if let Ok(fd) = s.take_waiting(socket) { met_by(s, o, fd); }
 }
