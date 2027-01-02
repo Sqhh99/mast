@@ -133,6 +133,10 @@ for compiler in x86_64 i686; do
   $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/late.c -o "$out/late-$compiler.exe"
   echo "storage of DLLs that come late, $compiler:"
   (cd "$out" && "$mast" run "late-$compiler.exe") || failed=$((failed + 1))
+  $compiler-w64-mingw32-gcc -O1 -Wall -static -shared -DKILLED_DLL tests/threads/killed.c -o "$out/killed.dll"
+  $compiler-w64-mingw32-gcc -O1 -Wall -static tests/threads/killed.c -o "$out/killed-$compiler.exe"
+  echo "storage of a thread that was killed, $compiler:"
+  (cd "$out" && "$mast" run "killed-$compiler.exe") || failed=$((failed + 1))
 done
 
 # ARM64 programs and ARM64EC ones, see tests/arm/suites.sh, aren't translated, and in the build for Rosetta 2 none is.

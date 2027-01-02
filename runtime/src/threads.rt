@@ -195,7 +195,7 @@ pub fn end<S: Sys>(s: &S, code: u64) -> ! {
     }
     let _ = crate::k_base::fls_end(s);
     let _ = crate::loader_lock::thread_calls(s, module::THREAD_DETACH);
-    finish(s, code)
+    finish(s, code, true)
 }
 
 /// The records of a thread for one of the Mac's that is about to run the guest's code, or 0. It doesn't count among
@@ -235,13 +235,14 @@ pub fn let_go<S: Sys>(s: &S) {
     wind_up(s, 0);
     unlink(s, s.thread());
     object::release(s, s.t(OWN_OBJECT));
-    let_memory_go(s);
+    let_memory_go(s, true);
 }
 /// Gives back what an ended thread had in the program's memory, its storage, stack and TEB, and its scratch space, the last
 /// of all. The record stays, as others may still know it. The first thread's memory stays too, and all of it while the process ends.
-fn let_memory_go<S: Sys>(s: &S) {
+/// The storage also stays if the DLLs weren't `told`, as after TerminateThread: one may have it in a list of its own, as Steam's has.
+fn let_memory_go<S: Sys>(s: &S, told: bool) {
     if s.p(EXITING) != 0 || s.t(OWN_STACK) == 0 { return; }
-    module::drop_storage(s);
+    if told { module::drop_storage(s); }
     crate::heap::end_stocks(s);
     // A thread that ends in a fiber leaves its own stack to the fiber that has it.
     if s.t(STACK_LOW) == s.t(OWN_STACK) { let _ = crate::vm::release(s, s.t(OWN_STACK), 0, crate::vm::MEM_RELEASE); }
@@ -259,8 +260,8 @@ fn let_memory_go<S: Sys>(s: &S) {
     s.drop_scratch();
 }
 
-/// Ends the calling thread with nothing more run in it.
-pub fn finish<S: Sys>(s: &S, code: u64) -> ! {
+/// Ends the calling thread with nothing more run in it. Whether its DLLs were `told` that it ends.
+fn finish<S: Sys>(s: &S, code: u64, told: bool) -> ! {
     s.set_t(TERMINATING, 0);
     crate::debug::thread_ends(s, code);
     wind_up(s, code);
@@ -272,7 +273,7 @@ pub fn finish<S: Sys>(s: &S, code: u64) -> ! {
     if s.p(EXITING) == 0 { crate::clipboard::thread_ends(s); crate::user::drop_queue(s); }
     // While the process ends, the thread that ends it does the rest.
     if last && s.p(EXITING) == 0 { process::leave(s, code); }
-    let_memory_go(s);
+    let_memory_go(s, told);
     s.end_thread()
 }
 /// Lets go of what a thread has, and tells those that wait for its end.
@@ -317,7 +318,7 @@ fn wind_up<S: Sys>(s: &S, code: u64) {
 
 /// Ends the thread here if another asked it to, and waits here while it is suspended.
 pub fn check_end<S: Sys>(s: &S) {
-    if s.t(TERMINATING) != 0 { finish(s, s.t(TERMINATING) & 0xFFFFFFFF); }
+    if s.t(TERMINATING) != 0 { finish(s, s.t(TERMINATING) & 0xFFFFFFFF, false); }
     let p = s.t(PRIORITY_WANTED);
     if p != 0 { s.set_t(PRIORITY_WANTED, 0); s.set_priority(p & 0xFFFFFFFF); }
 }
@@ -466,7 +467,7 @@ pub fn suspend_all<S: Sys>(s: &S, on: bool) {
 pub fn terminate<S: Sys>(s: &S, o: u64, code: u64) {
     let t = records_of(o);
     if t == 0 { if crate::far::is(o) { let _ = crate::far::terminate(s, o, code); } return; }
-    if t == s.thread() { finish(s, code); }
+    if t == s.thread() { finish(s, code, false); }
     poke(t + TERMINATING, ENDING | (code & 0xFFFFFFFF));
     crate::named_pipe::stop_waiting(s, o, object::IO_CANCELLED);
     ask(s, t);

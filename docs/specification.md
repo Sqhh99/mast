@@ -492,7 +492,8 @@ go while it runs the program's code and while it sleeps.
   a full pipe. Writes go in the order in which they were called, each block whole. With `PIPE_NOWAIT` a write takes what fits and says how much
   that was, but for pipes of messages, which still wait.
 - **Sockets.** `closesocket` wakes the threads that wait for that socket in `recv`, `accept`, `select` or `WSAPoll`, and the last of them closes it.
-- **Threads.** `TerminateThread` also ends one that is about to sleep, or that waits for a pipe or a socket.
+- **Threads.** `TerminateThread` also ends one that is about to sleep, or that waits for a pipe or a socket. No DLL hears of it, so the thread's
+  storage in each DLL stays where it is: one may have that in a list. Test: `tests/threads/killed.c`.
 - **Wait completion packets** (`NtCreateWaitCompletionPacket` and its two companions) are there, as every program built with Go 1.27 starts with them.
 
 **Not there:** some of ntdll's `Tp*` functions, and placeholders of memory at less than 16 KB.
